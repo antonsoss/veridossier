@@ -1,0 +1,102 @@
+.page-heading {
+  max-width: 44rem;
+  margin-bottom: var(--as-space-8);
+}
+
+.eyebrow {
+  margin: 0 0 var(--as-space-3);
+  color: var(--as-primary);
+  font-family: var(--as-font-mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+h1 {
+  max-width: 42rem;
+  margin: 0;
+  color: var(--as-text);
+  font-family: var(--as-font-sans);
+  font-size: clamp(2.25rem, 6vw, 3.75rem);
+  font-weight: 500;
+  line-height: 1.08;
+  letter-spacing: -0.04em;
+}
+
+.lede {
+  max-width: 38rem;
+  margin: var(--as-space-4) 0 0;
+  color: var(--as-text-muted);
+  font-size: 1.05rem;
+  line-height: 1.6;
+}
+
+.about-byline {
+  max-width: 38rem;
+  margin: var(--as-space-8) 0 0;
+  padding-top: var(--as-space-6);
+  border-top: 1px solid var(--as-border);
+  color: var(--as-text-muted);
+  line-height: 1.6;
+}
+
+.about-byline a {
+  color: var(--as-link);
+  font-weight: 500;
+}
+
+mat-card {
+  max-width: 48rem;
+  border-color: var(--as-border);
+  border-radius: var(--as-radius);
+  color: var(--as-text);
+  background: var(--as-surface);
+  box-shadow: none;
+}
+
+mat-card-content {
+  padding: clamp(1.5rem, 5vw, 2.5rem);
+}
+
+.empty-mark {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  margin-bottom: var(--as-space-6);
+  border: 1px solid var(--as-border);
+  border-radius: var(--as-radius);
+  color: var(--as-code);
+  background: var(--as-surface-soft);
+  font-family: var(--as-font-mono);
+  font-size: 0.7rem;
+  font-weight: 500;
+}
+
+h2 {
+  margin: 0 0 var(--as-space-2);
+  color: var(--as-text);
+  font-size: 1.125rem;
+  font-weight: 500;
+}
+
+mat-card p {
+  margin: 0 0 var(--as-space-6);
+  color: var(--as-text-muted);
+  line-height: 1.55;
+}
+
+button[mat-flat-button] {
+  border: 1px solid var(--as-primary);
+  border-radius: var(--as-radius);
+  color: var(--as-on-primary);
+  background: var(--as-primary);
+  font-weight: 500;
+}
+
+button[mat-flat-button][disabled] {
+  border-color: var(--as-border);
+  color: var(--as-text-muted);
+  background: var(--as-background);
+}

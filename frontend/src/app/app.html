@@ -1,0 +1,51 @@
+<header class="app-header">
+  <mat-toolbar>
+    <a class="brand" routerLink="/library" aria-label="VeriDossier home">
+      <span class="brand-logo" aria-hidden="true">
+        <img
+          class="as-logo-light"
+          src="/brand/logo/as-shell-compact-light.svg"
+          alt=""
+          width="40"
+          height="40"
+        />
+        <img
+          class="as-logo-dark"
+          src="/brand/logo/as-shell-compact-dark.svg"
+          alt=""
+          width="40"
+          height="40"
+        />
+      </span>
+      <span class="product-name">VeriDossier</span>
+    </a>
+
+    <nav aria-label="Primary navigation">
+      <a mat-button routerLink="/library" routerLinkActive="active">Library</a>
+      <a mat-button routerLink="/ask" routerLinkActive="active">Ask</a>
+    </nav>
+
+    <div class="system-status" [class.connected]="systemStatus()?.mongodb === 'connected'">
+      <span class="status-dot" aria-hidden="true"></span>
+      @if (systemStatus(); as status) {
+        <span>MongoDB {{ status.mongodb }}</span>
+      } @else if (backendUnavailable()) {
+        <span>Backend unavailable</span>
+      } @else {
+        <span>Checking system</span>
+      }
+    </div>
+  </mat-toolbar>
+</header>
+
+<main>
+  <router-outlet />
+</main>
+
+<footer>
+  <div class="footer-copy">
+    <span>Regulatory intelligence that never leaves your environment.</span>
+    <a routerLink="/about" routerLinkActive="active">About</a>
+  </div>
+  <span class="zero-egress as-tag">Zero egress</span>
+</footer>

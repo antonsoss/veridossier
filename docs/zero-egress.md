@@ -9,3 +9,5 @@ Runtime requirements:
 - Sensitive assets stored under Git-ignored runtime directories
 - Pinned dependency and model versions with recorded checksums
 - Automated outbound-network verification before a portfolio release
+
+During Day 1 development, MongoDB is published only on the host loopback address so the host-run FastAPI server can connect. The fully isolated runtime network is added when all runtime services are containerized together.

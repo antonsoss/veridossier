@@ -1,6 +1,6 @@
 services:
   mongodb:
-    image: mongo:8.0
+    image: mongo:8.2.12
     container_name: veridossier-mongodb
     restart: unless-stopped
     environment:
@@ -12,11 +12,11 @@ services:
     volumes:
       - mongodb_data:/data/db
     networks:
-      - veridossier_internal
+      - veridossier_local
 
 volumes:
   mongodb_data:
 
 networks:
-  veridossier_internal:
-    internal: true
+  veridossier_local:
+    driver: bridge

@@ -7,8 +7,20 @@ name = "veridossier"
 version = "0.1.0"
 description = "Zero-egress regulatory evidence intelligence for life sciences"
 readme = "README.md"
-requires-python = ">=3.12,<3.13"
-dependencies = []
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "fastapi==0.141.1",
+    "pydantic==2.13.4",
+    "pydantic-settings==2.14.2",
+    "pymongo==4.17.0",
+    "uvicorn[standard]==0.52.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "httpx2==2.9.1",
+    "pytest==9.1.1",
+]
 
 [project.scripts]
 veridossier = "veridossier.app:main"
@@ -18,3 +30,4 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = "-q"

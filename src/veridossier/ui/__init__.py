@@ -1,1 +1,0 @@
-"""Local VeriDossier user interface."""

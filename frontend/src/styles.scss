@@ -1,0 +1,88 @@
+@import '@angular/material/prebuilt-themes/azure-blue.css';
+@import './brand/brand.css';
+
+@font-face {
+  font-family: 'Inter';
+  src: url('/brand/fonts/inter-latin-400-normal.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Inter';
+  src: url('/brand/fonts/inter-latin-500-normal.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('/brand/fonts/jetbrains-mono-latin-400-normal.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('/brand/fonts/jetbrains-mono-latin-500-normal.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+html {
+  background: var(--as-background);
+}
+
+body {
+  min-width: 320px;
+}
+
+button,
+a {
+  font: inherit;
+}
+
+::selection {
+  color: var(--as-text);
+  background: var(--as-surface-soft);
+}
+
+.as-logo-dark {
+  display: none !important;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .as-logo-light {
+    display: none !important;
+  }
+
+  :root:not([data-theme='light']) .as-logo-dark {
+    display: block !important;
+  }
+}
+
+[data-theme='dark'] .as-logo-light {
+  display: none !important;
+}
+
+[data-theme='dark'] .as-logo-dark {
+  display: block !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
