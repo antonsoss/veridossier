@@ -1,0 +1,17 @@
+application:
+  name: VeriDossier
+  environment: local
+
+storage:
+  database: veridossier
+  documents_path: runtime_data/documents
+  indexes_path: runtime_data/indexes
+
+security:
+  zero_egress_required: true
+  retain_query_text: false
+
+retrieval:
+  lexical_results: 10
+  semantic_results: 10
+  final_results: 6

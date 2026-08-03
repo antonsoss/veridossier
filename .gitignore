@@ -1,0 +1,31 @@
+# macOS and editors
+.DS_Store
+.idea/
+.vscode/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.venv/
+dist/
+build/
+*.egg-info/
+
+# Local configuration and secrets
+.env
+config/application.yaml
+
+# VeriDossier private/runtime assets
+models/*
+!models/.gitkeep
+runtime_data/*
+!runtime_data/.gitkeep
+
+# Evaluation outputs
+evals/results/*
+!evals/results/.gitkeep
