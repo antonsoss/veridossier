@@ -1,0 +1,284 @@
+"""MongoDB document storage for page-aware PDF ingestion."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from bson import ObjectId
+from bson.errors import InvalidId
+from pymongo import ASCENDING, DESCENDING
+from pymongo.errors import DuplicateKeyError
+
+from veridossier.database import MongoDatabase
+from veridossier.domain.documents import (
+    DocumentDetail,
+    DocumentSummary,
+    DocumentUploadMetadata,
+    PassageResponse,
+)
+from veridossier.ingestion.pdf import (
+    PdfIngestionError,
+    calculate_sha256,
+    create_passages,
+    extract_pdf,
+    validate_pdf_bytes,
+)
+from veridossier.settings import Settings
+
+
+class DuplicateDocumentError(ValueError):
+    """Raised when a workspace already contains the uploaded PDF hash."""
+
+    def __init__(self, document: DocumentSummary) -> None:
+        super().__init__("This PDF already exists in the selected workspace.")
+        self.document = document
+
+
+class DocumentNotFoundError(ValueError):
+    """Raised when a document cannot be found inside a workspace."""
+
+
+class DocumentStore:
+    """Persist document metadata, page passages, and audit events."""
+
+    def __init__(self, database: MongoDatabase, settings: Settings) -> None:
+        self._database = database
+        self._settings = settings
+
+    @property
+    def _db(self):
+        return self._database.database
+
+    def ensure_indexes(self) -> None:
+        """Create the document, chunk, and audit indexes required by Day 2."""
+        documents = self._db.documents
+        chunks = self._db.chunks
+        audit_events = self._db.audit_events
+
+        documents.create_index(
+            [("workspace_id", ASCENDING), ("sha256_hash", ASCENDING)],
+            unique=True,
+            name="uniq_workspace_document_hash",
+        )
+        documents.create_index(
+            [("workspace_id", ASCENDING), ("_id", ASCENDING)],
+            name="lookup_workspace_document",
+        )
+        documents.create_index([("workspace_id", ASCENDING), ("agency", ASCENDING)], name="by_agency")
+        documents.create_index([("workspace_id", ASCENDING), ("language", ASCENDING)], name="by_language")
+        documents.create_index(
+            [("workspace_id", ASCENDING), ("version_date", DESCENDING)],
+            name="by_version_date",
+        )
+        documents.create_index([("workspace_id", ASCENDING)], name="workspace_isolation")
+
+        chunks.create_index(
+            [("workspace_id", ASCENDING), ("document_id", ASCENDING), ("page_number", ASCENDING)],
+            name="lookup_document_page",
+        )
+        chunks.create_index(
+            [
+                ("workspace_id", ASCENDING),
+                ("document_id", ASCENDING),
+                ("page_number", ASCENDING),
+                ("passage_position", ASCENDING),
+            ],
+            unique=True,
+            name="uniq_document_page_passage",
+        )
+        chunks.create_index([("workspace_id", ASCENDING), ("agency", ASCENDING)], name="chunks_by_agency")
+        chunks.create_index([("workspace_id", ASCENDING), ("language", ASCENDING)], name="chunks_by_language")
+        chunks.create_index([("workspace_id", ASCENDING)], name="chunks_workspace_isolation")
+
+        audit_events.create_index(
+            [("workspace_id", ASCENDING), ("created_at", DESCENDING)],
+            name="audit_workspace_time",
+        )
+
+    def create_document(
+        self,
+        *,
+        file_name: str,
+        pdf_bytes: bytes,
+        metadata: DocumentUploadMetadata,
+    ) -> DocumentSummary:
+        """Ingest one PDF, store its bytes locally, and persist page-aware passages."""
+        max_size_bytes = self._settings.max_pdf_upload_mb * 1024 * 1024
+        validate_pdf_bytes(pdf_bytes, max_size_bytes=max_size_bytes)
+        document_hash = calculate_sha256(pdf_bytes)
+
+        existing_document = self._find_by_hash(metadata.workspace_id, document_hash)
+        if existing_document is not None:
+            raise DuplicateDocumentError(existing_document)
+
+        extracted_pdf = extract_pdf(pdf_bytes, file_name=file_name)
+        passages = create_passages(extracted_pdf.pages)
+        local_file_path = self._write_pdf(metadata.workspace_id, document_hash, pdf_bytes)
+        document_id = ObjectId()
+        created_at = datetime.now(UTC)
+
+        document_record = {
+            "_id": document_id,
+            "title": extracted_pdf.title,
+            "agency": metadata.agency,
+            "language": metadata.language,
+            "version_date": metadata.version_date.isoformat() if metadata.version_date else None,
+            "original_source_url": metadata.original_source_url,
+            "local_file_path": str(local_file_path),
+            "sha256_hash": document_hash,
+            "page_count": extracted_pdf.page_count,
+            "passage_count": len(passages),
+            "ingestion_status": "ingested",
+            "workspace_id": metadata.workspace_id,
+            "original_file_name": file_name,
+            "created_at": created_at,
+        }
+        chunk_records = [
+            {
+                "_id": ObjectId(),
+                "document_id": document_id,
+                "workspace_id": metadata.workspace_id,
+                "agency": metadata.agency,
+                "language": metadata.language,
+                "page_number": passage.page_number,
+                "passage_position": passage.passage_position,
+                "passage_text": passage.passage_text,
+                "created_at": created_at,
+            }
+            for passage in passages
+        ]
+
+        try:
+            self._db.documents.insert_one(document_record)
+            if chunk_records:
+                self._db.chunks.insert_many(chunk_records, ordered=True)
+        except DuplicateKeyError as exc:
+            duplicate = self._find_by_hash(metadata.workspace_id, document_hash)
+            if duplicate is not None:
+                raise DuplicateDocumentError(duplicate) from exc
+            raise
+
+        self._record_audit_event(
+            event_type="document_ingested",
+            workspace_id=metadata.workspace_id,
+            document_id=document_id,
+            details={
+                "sha256_hash": document_hash,
+                "page_count": extracted_pdf.page_count,
+                "passage_count": len(passages),
+            },
+        )
+        return self._serialize_document(document_record)
+
+    def list_documents(self, *, workspace_id: str) -> list[DocumentSummary]:
+        """Return documents for one workspace, newest first."""
+        records = self._db.documents.find({"workspace_id": workspace_id}).sort("created_at", DESCENDING)
+        return [self._serialize_document(record) for record in records]
+
+    def get_document(self, *, document_id: str, workspace_id: str) -> DocumentDetail:
+        """Return one document with its page-aware passages."""
+        object_id = self._object_id(document_id)
+        record = self._db.documents.find_one({"_id": object_id, "workspace_id": workspace_id})
+        if record is None:
+            raise DocumentNotFoundError("Document not found.")
+
+        passage_records = self._db.chunks.find(
+            {"document_id": object_id, "workspace_id": workspace_id}
+        ).sort([("page_number", ASCENDING), ("passage_position", ASCENDING)])
+        document = self._serialize_document(record)
+        passages = [self._serialize_passage(passage) for passage in passage_records]
+        return DocumentDetail(**document.model_dump(), passages=passages)
+
+    def delete_document(self, *, document_id: str, workspace_id: str) -> None:
+        """Delete one document, its passages, audit trail event, and local PDF."""
+        object_id = self._object_id(document_id)
+        record = self._db.documents.find_one({"_id": object_id, "workspace_id": workspace_id})
+        if record is None:
+            raise DocumentNotFoundError("Document not found.")
+
+        self._db.chunks.delete_many({"document_id": object_id, "workspace_id": workspace_id})
+        self._db.documents.delete_one({"_id": object_id, "workspace_id": workspace_id})
+        self._delete_local_file(record.get("local_file_path"))
+        self._record_audit_event(
+            event_type="document_deleted",
+            workspace_id=workspace_id,
+            document_id=object_id,
+            details={"sha256_hash": record.get("sha256_hash")},
+        )
+
+    def _find_by_hash(self, workspace_id: str, document_hash: str) -> DocumentSummary | None:
+        record = self._db.documents.find_one({"workspace_id": workspace_id, "sha256_hash": document_hash})
+        return self._serialize_document(record) if record else None
+
+    def _write_pdf(self, workspace_id: str, document_hash: str, pdf_bytes: bytes) -> Path:
+        storage_dir = self._settings.document_storage_dir / workspace_id
+        storage_dir.mkdir(parents=True, exist_ok=True)
+        local_file_path = storage_dir / f"{document_hash}.pdf"
+        local_file_path.write_bytes(pdf_bytes)
+        return local_file_path
+
+    def _delete_local_file(self, local_file_path: Any) -> None:
+        if not local_file_path:
+            return
+
+        storage_root = self._settings.document_storage_dir.resolve()
+        candidate = Path(str(local_file_path)).resolve()
+        if storage_root not in candidate.parents:
+            return
+        if candidate.exists() and candidate.is_file():
+            candidate.unlink()
+
+    def _record_audit_event(
+        self,
+        *,
+        event_type: str,
+        workspace_id: str,
+        document_id: ObjectId,
+        details: dict[str, Any],
+    ) -> None:
+        self._db.audit_events.insert_one(
+            {
+                "event_type": event_type,
+                "workspace_id": workspace_id,
+                "document_id": document_id,
+                "details": details,
+                "created_at": datetime.now(UTC),
+            }
+        )
+
+    def _object_id(self, document_id: str) -> ObjectId:
+        try:
+            return ObjectId(document_id)
+        except InvalidId as exc:
+            raise DocumentNotFoundError("Document not found.") from exc
+
+    def _serialize_document(self, record: dict[str, Any]) -> DocumentSummary:
+        return DocumentSummary(
+            document_id=str(record["_id"]),
+            title=record["title"],
+            agency=record["agency"],
+            language=record["language"],
+            version_date=record.get("version_date"),
+            original_source_url=record.get("original_source_url"),
+            local_file_path=record["local_file_path"],
+            sha256_hash=record["sha256_hash"],
+            page_count=record["page_count"],
+            passage_count=record.get("passage_count", 0),
+            ingestion_status=record["ingestion_status"],
+            workspace_id=record["workspace_id"],
+            created_at=record["created_at"],
+        )
+
+    def _serialize_passage(self, record: dict[str, Any]) -> PassageResponse:
+        return PassageResponse(
+            passage_id=str(record["_id"]),
+            document_id=str(record["document_id"]),
+            workspace_id=record["workspace_id"],
+            agency=record["agency"],
+            language=record["language"],
+            page_number=record["page_number"],
+            passage_position=record["passage_position"],
+            passage_text=record["passage_text"],
+        )

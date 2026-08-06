@@ -48,10 +48,12 @@ The project uses the latest stable releases available on August 2, 2026. Exact d
 | Python | 3.14.6 | Runs the API and, later, the document and AI pipeline. |
 | FastAPI | 0.141.1 | Exposes typed HTTP endpoints to the Angular application. |
 | Pydantic | 2.13.4 | Validates API responses and configuration values. |
+| pypdf | 6.14.2 | Extracts title metadata and page text from uploaded PDFs. |
 | PyMongo | 4.17.0 | Connects the Python application to local MongoDB. |
 | MongoDB | 8.2.12 | Stores document metadata and, later, extracted evidence. |
 | Angular | 22.1 | Provides the local Library and Ask web interface. |
 | Angular Material | 22.1 | Supplies accessible UI building blocks without a cloud dependency. |
+| ReportLab | 5.0.0 | Generates synthetic local-only PDFs for MVP testing. |
 
 ## Run the Day 1 foundation
 
@@ -97,3 +99,4 @@ cd frontend && npm test
 ## Status
 
 Day 1 full-stack foundation: Angular, FastAPI, and MongoDB with live system status.
+Day 2 document ingestion: local PDF upload, page-aware passages, MongoDB document storage, and Library management.

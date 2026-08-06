@@ -26,18 +26,16 @@ class MongoDatabase:
             self._settings.mongodb_uri,
             serverSelectionTimeoutMS=self._settings.mongodb_timeout_ms,
         )
-        try:
-            self._client.admin.command("ping")
-        except PyMongoError:
-            # The API can still start and report a degraded status while MongoDB boots.
-            pass
+        self.status()
 
     def status(self) -> str:
         """Return a stable value for API and UI health reporting."""
         if self._client is None:
             return "disconnected"
         try:
-            self._client.admin.command("ping")
+            # Ping can succeed before authentication is proven. Listing collections
+            # confirms the configured credentials can access the VeriDossier database.
+            self.database.list_collection_names()
         except PyMongoError:
             return "disconnected"
         return "connected"

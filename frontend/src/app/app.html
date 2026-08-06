@@ -1,5 +1,5 @@
-<header class="app-header">
-  <mat-toolbar>
+<div class="app-shell">
+  <aside class="app-sidebar" aria-label="VeriDossier navigation">
     <a class="brand" routerLink="/library" aria-label="VeriDossier home">
       <span class="brand-logo" aria-hidden="true">
         <img
@@ -20,10 +20,13 @@
       <span class="product-name">VeriDossier</span>
     </a>
 
-    <nav aria-label="Primary navigation">
+    <nav class="sidebar-nav" aria-label="Primary navigation">
       <a mat-button routerLink="/library" routerLinkActive="active">Library</a>
       <a mat-button routerLink="/ask" routerLinkActive="active">Ask</a>
+      <a mat-button routerLink="/about" routerLinkActive="active">About</a>
     </nav>
+
+    <div class="sidebar-spacer"></div>
 
     <div class="system-status" [class.connected]="systemStatus()?.mongodb === 'connected'">
       <span class="status-dot" aria-hidden="true"></span>
@@ -35,17 +38,14 @@
         <span>Checking system</span>
       }
     </div>
-  </mat-toolbar>
-</header>
 
-<main>
-  <router-outlet />
-</main>
+    <p class="sidebar-tagline">Regulatory intelligence that never leaves your environment.</p>
+    <span class="zero-egress as-tag">Zero egress</span>
+  </aside>
 
-<footer>
-  <div class="footer-copy">
-    <span>Regulatory intelligence that never leaves your environment.</span>
-    <a routerLink="/about" routerLinkActive="active">About</a>
+  <div class="app-content">
+    <main>
+      <router-outlet />
+    </main>
   </div>
-  <span class="zero-egress as-tag">Zero egress</span>
-</footer>
+</div>
