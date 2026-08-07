@@ -33,7 +33,7 @@
   align-items: center;
   gap: var(--as-space-4);
   color: var(--as-text);
-  font-size: 1rem;
+  font-size: 1.05rem;
   font-weight: 500;
   letter-spacing: -0.015em;
   text-decoration: none;
@@ -42,8 +42,8 @@
 .brand-logo,
 .brand-logo img {
   display: block;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 3.5rem;
+  height: 3.5rem;
 }
 
 .product-name {
@@ -66,6 +66,15 @@
 .sidebar-nav a.active {
   color: var(--as-link);
   background: color-mix(in srgb, var(--as-link) 10%, var(--as-surface));
+}
+
+.sidebar-nav a.about-link {
+  color: var(--as-code);
+}
+
+.sidebar-nav a.about-link.active {
+  color: var(--as-code);
+  background: color-mix(in srgb, var(--as-code) 12%, var(--as-surface));
 }
 
 .sidebar-spacer {

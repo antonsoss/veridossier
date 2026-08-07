@@ -96,6 +96,12 @@ Run the tests:
 cd frontend && npm test
 ```
 
+## Passage length
+
+During PDF ingestion, VeriDossier splits extracted page text into page-aware passages. A passage is currently capped at about 900 characters. The chunker keeps adding paragraphs until the next paragraph would exceed that limit, then starts a new passage. If one paragraph is too long, it splits by sentence and only hard-splits as a fallback.
+
+Passages never cross page boundaries. That keeps retrieval precise and lets future answers cite the original PDF page.
+
 ## Status
 
 Day 1 full-stack foundation: Angular, FastAPI, and MongoDB with live system status.

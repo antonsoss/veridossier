@@ -74,6 +74,16 @@ html {
   --mat-sys-title-medium-font: var(--as-font-sans);
   --mat-sys-title-small: 500 0.875rem / 1.25rem var(--as-font-sans);
   --mat-sys-title-small-font: var(--as-font-sans);
+  --mat-radio-label-text-color: var(--as-text);
+  --mat-radio-label-text-font: var(--as-font-sans);
+  --mat-radio-selected-icon-color: var(--as-primary);
+  --mat-radio-selected-focus-icon-color: var(--as-primary);
+  --mat-radio-selected-hover-icon-color: var(--as-primary);
+  --mat-radio-selected-pressed-icon-color: var(--as-primary);
+  --mat-radio-unselected-icon-color: var(--as-text-muted);
+  --mat-radio-unselected-focus-icon-color: var(--as-text);
+  --mat-radio-unselected-hover-icon-color: var(--as-text);
+  --mat-radio-unselected-pressed-icon-color: var(--as-text);
 }
 
 body {

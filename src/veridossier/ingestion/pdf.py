@@ -100,6 +100,8 @@ def clean_repeated_page_noise(pages: list[ExtractedPage]) -> list[ExtractedPage]
 
 def create_passages(pages: list[ExtractedPage], *, max_chars: int = 900) -> list[Passage]:
     """Split page text into retrieval-sized passages without crossing page boundaries."""
+    # The MVP uses a simple character limit so passages stay small enough for precise retrieval
+    # while preserving enough surrounding context for later page-level citations.
     passages: list[Passage] = []
     for page in pages:
         page_passages = _chunk_page_text(page.text, max_chars=max_chars)

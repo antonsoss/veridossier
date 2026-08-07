@@ -6,6 +6,7 @@ import { provideNativeDateAdapter } from '@angular/material/core';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { MatRadioModule } from '@angular/material/radio';
 import { DocumentService, DocumentSummary } from '../services/document.service';
 
 @Component({
@@ -15,14 +16,18 @@ import { DocumentService, DocumentSummary } from '../services/document.service';
     MatDatepickerModule,
     MatFormFieldModule,
     MatInputModule,
+    MatRadioModule,
     ReactiveFormsModule,
   ],
   providers: [provideNativeDateAdapter()],
   template: `
     <section class="page-heading">
       <p class="eyebrow">Evidence Zero Egress library</p>
-      <h1>Your regulatory documents, locally indexed.</h1>
-      <p class="lede">Add PDFs here to build a private, traceable evidence base.</p>
+      <h1>Turn regulated PDFs into private, page-cited intelligence.</h1>
+      <p class="lede">
+        Build a searchable evidence base from life-sciences documents without sending sensitive
+        content outside your environment.
+      </p>
     </section>
 
     <section class="library-layout" aria-label="Document ingestion workspace">
@@ -57,23 +62,23 @@ import { DocumentService, DocumentSummary } from '../services/document.service';
         </label>
 
         <div class="metadata-grid">
-          <label class="native-field">
-            <span>Agency</span>
-            <select formControlName="agency">
+          <fieldset class="option-field">
+            <legend>Agency</legend>
+            <mat-radio-group class="radio-options" formControlName="agency" aria-label="Agency">
               @for (agency of agencyOptions; track agency) {
-                <option [value]="agency">{{ agency }}</option>
+                <mat-radio-button [value]="agency">{{ agency }}</mat-radio-button>
               }
-            </select>
-          </label>
+            </mat-radio-group>
+          </fieldset>
 
-          <label class="native-field">
-            <span>Language</span>
-            <select formControlName="language">
+          <fieldset class="option-field">
+            <legend>Language</legend>
+            <mat-radio-group class="radio-options" formControlName="language" aria-label="Language">
               @for (language of languageOptions; track language.value) {
-                <option [value]="language.value">{{ language.label }}</option>
+                <mat-radio-button [value]="language.value">{{ language.label }}</mat-radio-button>
               }
-            </select>
-          </label>
+            </mat-radio-group>
+          </fieldset>
 
           <mat-form-field class="date-field" appearance="outline" subscriptSizing="dynamic">
             <mat-label>Version date</mat-label>
@@ -87,10 +92,10 @@ import { DocumentService, DocumentSummary } from '../services/document.service';
             <mat-datepicker #versionDatePicker />
           </mat-form-field>
 
-          <label class="native-field">
-            <span>Original source URL</span>
-            <input type="url" formControlName="sourceUrl" />
-          </label>
+          <mat-form-field class="text-field" appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Original source URL</mat-label>
+            <input matInput type="url" formControlName="sourceUrl" />
+          </mat-form-field>
         </div>
 
         @if (uploadProgress() !== null) {

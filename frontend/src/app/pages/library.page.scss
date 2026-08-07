@@ -59,40 +59,38 @@
 
 .metadata-grid {
   display: grid;
-  gap: var(--as-space-4);
+  align-items: stretch;
+  gap: var(--as-space-5) var(--as-space-4);
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.native-field {
+.option-field {
   display: grid;
   gap: var(--as-space-2);
+  margin: 0;
+  border: 0;
+  padding: 0;
 }
 
-.native-field span {
+.option-field legend {
   color: var(--as-text-muted);
   font-size: 0.75rem;
 }
 
-.native-field input,
-.native-field select {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 2.75rem;
+.radio-options {
+  display: grid;
+  min-height: 6rem;
+  align-content: center;
+  gap: var(--as-space-2);
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
   border: 1px solid var(--as-border);
   border-radius: var(--as-radius);
-  padding: 0 var(--as-space-3);
-  color: var(--as-text);
+  padding: var(--as-space-2);
   background: var(--as-surface);
-  font: inherit;
 }
 
-.native-field input:focus,
-.native-field select:focus {
-  border-color: var(--as-link);
-  outline: 0;
-}
-
-.date-field {
+.date-field,
+.text-field {
   width: 100%;
 }
 
