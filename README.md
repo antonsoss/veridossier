@@ -124,23 +124,23 @@ Ranked page-aware evidence passages
 
 MongoDB remains the authoritative source for passage text and metadata. FAISS stores only vectors plus the chunk identifier mapping needed to fetch the authoritative passage from MongoDB. The FAISS files are written under `runtime_data/vector_indexes/` and can be rebuilt from MongoDB at any time.
 
-The E5 model is configured with `local_files_only=true` by default. For a zero-egress demo, preload `intfloat/multilingual-e5-small` onto the machine before the demo, then run the app normally with outbound network access blocked. If you are preparing a local development machine and need to download the model once, temporarily set:
+The E5 model is configured with `local_files_only=true` by default. For a zero-egress demo, preload `intfloat/multilingual-e5-small` onto the machine before the demo, then run the app normally with outbound network access blocked.
+
+Model inference still happens locally after the model is cached. The only egress risk is the one-time model download itself: it does not send PDFs or questions, but it does create an outbound request to fetch model files. Treat that as a setup step, not normal runtime behavior.
+
+The safest one-time preparation command is:
 
 ```bash
-VERIDOSSIER_EMBEDDING_MODEL_LOCAL_FILES_ONLY=false
+.venv/bin/python tools/prepare_embedding_model.py
 ```
 
-Then load the model once:
+For local development convenience, you can also let FastAPI download the model at startup if it is missing:
 
 ```bash
-.venv/bin/python - <<'PY'
-from sentence_transformers import SentenceTransformer
-
-SentenceTransformer("intfloat/multilingual-e5-small")
-PY
+VERIDOSSIER_EMBEDDING_MODEL_AUTO_DOWNLOAD=true .venv/bin/uvicorn veridossier.api.main:app --reload
 ```
 
-Switch `VERIDOSSIER_EMBEDDING_MODEL_LOCAL_FILES_ONLY` back to `true` before presenting the zero-egress runtime.
+Keep `VERIDOSSIER_EMBEDDING_MODEL_AUTO_DOWNLOAD=false` before presenting the zero-egress runtime. The auto-download flag is only for preparing a development machine while online.
 
 The Day 3 API endpoint is:
 

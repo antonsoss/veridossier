@@ -74,6 +74,12 @@ html {
   --mat-sys-title-medium-font: var(--as-font-sans);
   --mat-sys-title-small: 500 0.875rem / 1.25rem var(--as-font-sans);
   --mat-sys-title-small-font: var(--as-font-sans);
+  --mat-form-field-filled-caret-color: var(--as-primary);
+  --mat-form-field-filled-input-text-color: var(--as-text);
+  --mat-form-field-filled-input-text-placeholder-color: var(--as-text-muted);
+  --mat-form-field-outlined-caret-color: var(--as-primary);
+  --mat-form-field-outlined-input-text-color: var(--as-text);
+  --mat-form-field-outlined-input-text-placeholder-color: var(--as-text-muted);
   --mat-radio-label-text-color: var(--as-text);
   --mat-radio-label-text-font: var(--as-font-sans);
   --mat-radio-selected-icon-color: var(--as-primary);
@@ -96,6 +102,16 @@ input,
 select,
 textarea {
   font-family: inherit;
+}
+
+.mat-mdc-input-element {
+  color: var(--as-text) !important;
+  caret-color: var(--as-primary);
+}
+
+.mat-mdc-input-element::placeholder {
+  color: var(--as-text-muted) !important;
+  opacity: 1;
 }
 
 ::selection {

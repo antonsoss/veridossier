@@ -45,6 +45,10 @@ class E5EmbeddingModel:
         """Embed a query with the E5 query prefix."""
         return self._encode([f"query: {query}"])
 
+    def prepare(self) -> None:
+        """Load the model and optionally cache it for local development."""
+        self._get_model(download_if_missing=self._settings.embedding_model_auto_download)
+
     def _encode(self, texts: list[str]):
         if not texts:
             return []
@@ -61,10 +65,15 @@ class E5EmbeddingModel:
         except Exception as exc:  # pragma: no cover - depends on local model runtime
             raise RetrievalUnavailableError(f"Local embedding model could not encode text: {exc}") from exc
 
-    def _get_model(self):
+    def _get_model(self, *, download_if_missing: bool | None = None):
         if self._model is not None:
             return self._model
 
+        download_if_missing = (
+            self._settings.embedding_model_auto_download
+            if download_if_missing is None
+            else download_if_missing
+        )
         try:
             from sentence_transformers import SentenceTransformer
         except ImportError as exc:  # pragma: no cover - exercised in a local runtime
@@ -72,16 +81,31 @@ class E5EmbeddingModel:
                 "sentence-transformers is not installed. Install the Day 3 Python dependencies first."
             ) from exc
 
+        should_try_local_first = self._settings.embedding_model_local_files_only or download_if_missing
+        if should_try_local_first:
+            try:
+                self._model = SentenceTransformer(
+                    self._settings.embedding_model_name,
+                    local_files_only=True,
+                )
+                return self._model
+            except Exception as exc:  # pragma: no cover - depends on local model cache
+                if not download_if_missing:
+                    raise RetrievalUnavailableError(
+                        "Multilingual-E5-small is not available locally. Run "
+                        "tools/prepare_embedding_model.py once while online, or set "
+                        "VERIDOSSIER_EMBEDDING_MODEL_AUTO_DOWNLOAD=true for local preparation."
+                    ) from exc
+
         try:
             self._model = SentenceTransformer(
                 self._settings.embedding_model_name,
-                local_files_only=self._settings.embedding_model_local_files_only,
+                local_files_only=False,
             )
         except Exception as exc:  # pragma: no cover - depends on local model cache
             raise RetrievalUnavailableError(
-                "Multilingual-E5-small is not available locally. Preload the model into the local "
-                "Hugging Face cache or set VERIDOSSIER_EMBEDDING_MODEL_LOCAL_FILES_ONLY=false "
-                "temporarily while preparing the demo machine."
+                "Multilingual-E5-small could not be downloaded or loaded. Check that you are online "
+                "for the one-time model preparation step, then restart VeriDossier."
             ) from exc
 
         return self._model
@@ -224,6 +248,10 @@ class HybridRetrievalService:
     def has_vector_index(self) -> bool:
         """Return whether any FAISS vector cache exists on disk."""
         return self._vector_index.has_any_index()
+
+    def prepare_embedding_model(self) -> None:
+        """Warm or download the embedding model when local development opts in."""
+        self._embedding_model.prepare()
 
     @property
     def _db(self):

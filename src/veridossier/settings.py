@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     zero_egress: bool = True
     embedding_model_name: str = "intfloat/multilingual-e5-small"
     embedding_model_local_files_only: bool = True
+    embedding_model_auto_download: bool = False
     embedding_batch_size: int = 32
     semantic_candidate_pool_size: int = 50
     hybrid_rrf_k: int = 60

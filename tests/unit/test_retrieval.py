@@ -1,13 +1,16 @@
 """Tests for hybrid retrieval helpers."""
 
 from datetime import UTC, datetime
+import sys
+from types import ModuleType
 
 from bson import ObjectId
+import pytest
 
 from veridossier.domain.search import SearchRequest
 from veridossier.retrieval.ranking import first_ranks, reciprocal_rank_fusion
 from veridossier.retrieval.references import extract_regulatory_references
-from veridossier.retrieval.service import HybridRetrievalService
+from veridossier.retrieval.service import E5EmbeddingModel, HybridRetrievalService, RetrievalUnavailableError
 from veridossier.settings import Settings
 
 
@@ -102,6 +105,29 @@ def test_hybrid_retrieval_filters_by_workspace_and_returns_debug_ranks(tmp_path)
     assert response.results[0].semantic_rank == 1
     assert response.results[0].keyword_rank == 1
     assert response.results[0].hybrid_rank == 1
+
+
+def test_e5_prepare_can_download_only_when_explicitly_enabled(monkeypatch) -> None:
+    calls: list[bool] = []
+
+    class FakeSentenceTransformer:
+        def __init__(self, model_name, *, local_files_only):
+            calls.append(local_files_only)
+            if local_files_only:
+                raise OSError("model is not cached")
+
+    fake_module = ModuleType("sentence_transformers")
+    fake_module.SentenceTransformer = FakeSentenceTransformer
+    monkeypatch.setitem(sys.modules, "sentence_transformers", fake_module)
+
+    local_only_model = E5EmbeddingModel(Settings(embedding_model_auto_download=False))
+    with pytest.raises(RetrievalUnavailableError):
+        local_only_model.prepare()
+
+    dev_download_model = E5EmbeddingModel(Settings(embedding_model_auto_download=True))
+    dev_download_model.prepare()
+
+    assert calls == [True, True, False]
 
 
 class FakeCursor:

@@ -38,6 +38,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.database = database
     app.state.document_store = DocumentStore(database, settings)
     app.state.retrieval_service = HybridRetrievalService(database, settings)
+    if settings.embedding_model_auto_download:
+        app.state.retrieval_service.prepare_embedding_model()
     if database.status() == "connected":
         app.state.document_store.ensure_indexes()
     yield
