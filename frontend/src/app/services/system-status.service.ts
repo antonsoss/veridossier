@@ -5,8 +5,8 @@ import { Observable } from 'rxjs';
 export interface SystemStatus {
   status: 'healthy' | 'degraded';
   mongodb: 'connected' | 'disconnected';
-  vector_index: 'not_initialized';
-  local_model: 'not_loaded';
+  vector_index: 'ready' | 'not_initialized';
+  local_model: 'loaded' | 'not_loaded';
   zero_egress: boolean;
 }
 

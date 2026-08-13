@@ -19,11 +19,21 @@ class Settings(BaseSettings):
     default_workspace_id: str = "demo"
     max_pdf_upload_mb: int = 25
     zero_egress: bool = True
+    embedding_model_name: str = "intfloat/multilingual-e5-small"
+    embedding_model_local_files_only: bool = True
+    embedding_batch_size: int = 32
+    semantic_candidate_pool_size: int = 50
+    hybrid_rrf_k: int = 60
 
     @property
     def document_storage_dir(self) -> Path:
         """Return the local directory used for uploaded PDFs."""
         return self.runtime_data_dir / "documents"
+
+    @property
+    def vector_index_dir(self) -> Path:
+        """Return the local directory used for rebuildable FAISS indexes."""
+        return self.runtime_data_dir / "vector_indexes"
 
     model_config = SettingsConfigDict(
         env_file=".env",

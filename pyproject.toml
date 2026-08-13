@@ -9,11 +9,14 @@ description = "Zero-egress regulatory evidence intelligence for life sciences"
 readme = "README.md"
 requires-python = ">=3.14,<3.15"
 dependencies = [
+    "faiss-cpu==1.15.0",
     "fastapi==0.141.1",
+    "numpy==2.5.2",
     "pydantic==2.13.4",
     "pydantic-settings==2.14.2",
     "pypdf==6.14.2",
     "pymongo==4.17.0",
+    "sentence-transformers==5.7.0",
     "uvicorn[standard]==0.52.1",
 ]
 

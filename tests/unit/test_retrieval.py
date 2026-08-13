@@ -1,0 +1,168 @@
+"""Tests for hybrid retrieval helpers."""
+
+from datetime import UTC, datetime
+
+from bson import ObjectId
+
+from veridossier.domain.search import SearchRequest
+from veridossier.retrieval.ranking import first_ranks, reciprocal_rank_fusion
+from veridossier.retrieval.references import extract_regulatory_references
+from veridossier.retrieval.service import HybridRetrievalService
+from veridossier.settings import Settings
+
+
+def test_reciprocal_rank_fusion_rewards_passages_seen_by_multiple_retrievers() -> None:
+    scores = reciprocal_rank_fusion(
+        [
+            ["semantic-only", "shared"],
+            ["shared", "keyword-only"],
+        ],
+        k=60,
+    )
+
+    assert scores["shared"] > scores["semantic-only"]
+    assert scores["shared"] > scores["keyword-only"]
+
+
+def test_first_ranks_uses_the_first_observed_position() -> None:
+    assert first_ranks(["a", "b", "a"]) == {"a": 1, "b": 2}
+
+
+def test_extract_regulatory_references_finds_life_sciences_anchors() -> None:
+    text = "ICH Q1A(R2), CTA section 5.1, NDS, and GVP Module IX should remain searchable."
+
+    assert extract_regulatory_references(text) == [
+        "CTA",
+        "GVP Module IX",
+        "ICH Q1A(R2)",
+        "NDS",
+        "section 5.1",
+    ]
+
+
+def test_hybrid_retrieval_filters_by_workspace_and_returns_debug_ranks(tmp_path) -> None:
+    document_id = ObjectId()
+    chunk_id = ObjectId()
+    other_workspace_chunk_id = ObjectId()
+    created_at = datetime(2026, 8, 13, tzinfo=UTC)
+    database = FakeMongoDatabase(
+        documents=[
+            {
+                "_id": document_id,
+                "workspace_id": "demo",
+                "title": "Stability Guidance for Biologic Products",
+            }
+        ],
+        chunks=[
+            {
+                "_id": chunk_id,
+                "document_id": document_id,
+                "workspace_id": "demo",
+                "agency": "Health Canada",
+                "language": "en",
+                "document_title": "Stability Guidance for Biologic Products",
+                "page_number": 1,
+                "passage_position": 1,
+                "passage_text": "Long-term stability evidence supports the proposed shelf life.",
+                "created_at": created_at,
+            },
+            {
+                "_id": other_workspace_chunk_id,
+                "document_id": ObjectId(),
+                "workspace_id": "other",
+                "agency": "FDA",
+                "language": "en",
+                "document_title": "Out of Scope",
+                "page_number": 1,
+                "passage_position": 1,
+                "passage_text": "This should not leak into demo workspace search.",
+                "created_at": created_at,
+            },
+        ],
+    )
+    service = HybridRetrievalService(
+        database,
+        Settings(runtime_data_dir=tmp_path),
+        embedding_model=FakeEmbeddingModel(),
+        vector_index=FakeVectorIndex([0]),
+    )
+
+    response = service.search(
+        SearchRequest(
+            workspace_id="demo",
+            query="What evidence supports the proposed shelf life?",
+            agency_filters=["Health Canada"],
+            document_ids=[],
+            limit=6,
+        )
+    )
+
+    assert len(response.results) == 1
+    assert response.results[0].chunk_id == str(chunk_id)
+    assert response.results[0].semantic_rank == 1
+    assert response.results[0].keyword_rank == 1
+    assert response.results[0].hybrid_rank == 1
+
+
+class FakeCursor:
+    def __init__(self, records):
+        self._records = list(records)
+
+    def sort(self, *args, **kwargs):
+        return self
+
+    def limit(self, limit):
+        self._records = self._records[:limit]
+        return self
+
+    def __iter__(self):
+        return iter(self._records)
+
+
+class FakeCollection:
+    def __init__(self, records):
+        self._records = list(records)
+
+    def find(self, query, projection=None):
+        records = [record for record in self._records if self._matches(record, query)]
+        return FakeCursor(records)
+
+    def _matches(self, record, query):
+        if record.get("workspace_id") != query.get("workspace_id"):
+            return False
+        if "agency" in query and record.get("agency") not in query["agency"]["$in"]:
+            return False
+        if "document_id" in query and record.get("document_id") not in query["document_id"]["$in"]:
+            return False
+        if "_id" in query and record.get("_id") not in query["_id"]["$in"]:
+            return False
+        return True
+
+
+class FakeDb:
+    def __init__(self, documents, chunks):
+        self.documents = FakeCollection(documents)
+        self.chunks = FakeCollection(chunks)
+
+
+class FakeMongoDatabase:
+    def __init__(self, documents, chunks):
+        self.database = FakeDb(documents, chunks)
+
+
+class FakeEmbeddingModel:
+    is_loaded = True
+
+
+class FakeVectorIndex:
+    def __init__(self, positions):
+        self._positions = positions
+
+    def has_any_index(self):
+        return True
+
+    def ensure_current(self, *, workspace_id, chunk_records):
+        return {"chunk_ids": [str(record["_id"]) for record in chunk_records]}
+
+    def search(self, *, workspace_id, query, search_limit):
+        return self._positions[:search_limit]

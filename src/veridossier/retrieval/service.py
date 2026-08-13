@@ -1,0 +1,408 @@
+"""Hybrid semantic and keyword retrieval over local regulatory passages."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from collections.abc import Iterable
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from bson import ObjectId
+from bson.errors import InvalidId
+from pymongo import ASCENDING
+from pymongo.errors import OperationFailure
+
+from veridossier.database import MongoDatabase
+from veridossier.domain.search import SearchRequest, SearchResponse, SearchResult
+from veridossier.retrieval.ranking import first_ranks, reciprocal_rank_fusion
+from veridossier.settings import Settings
+
+
+class RetrievalUnavailableError(RuntimeError):
+    """Raised when the local embedding or vector stack is not available."""
+
+
+class E5EmbeddingModel:
+    """Lazy local wrapper around the Multilingual-E5-small sentence-transformer."""
+
+    def __init__(self, settings: Settings) -> None:
+        self._settings = settings
+        self._model: Any | None = None
+
+    @property
+    def is_loaded(self) -> bool:
+        """Return whether the embedding model has already been loaded in memory."""
+        return self._model is not None
+
+    def embed_passages(self, passages: Iterable[str]):
+        """Embed passages with the E5 passage prefix."""
+        return self._encode([f"passage: {passage}" for passage in passages])
+
+    def embed_query(self, query: str):
+        """Embed a query with the E5 query prefix."""
+        return self._encode([f"query: {query}"])
+
+    def _encode(self, texts: list[str]):
+        if not texts:
+            return []
+
+        model = self._get_model()
+        try:
+            return model.encode(
+                texts,
+                batch_size=self._settings.embedding_batch_size,
+                convert_to_numpy=True,
+                normalize_embeddings=True,
+                show_progress_bar=False,
+            )
+        except Exception as exc:  # pragma: no cover - depends on local model runtime
+            raise RetrievalUnavailableError(f"Local embedding model could not encode text: {exc}") from exc
+
+    def _get_model(self):
+        if self._model is not None:
+            return self._model
+
+        try:
+            from sentence_transformers import SentenceTransformer
+        except ImportError as exc:  # pragma: no cover - exercised in a local runtime
+            raise RetrievalUnavailableError(
+                "sentence-transformers is not installed. Install the Day 3 Python dependencies first."
+            ) from exc
+
+        try:
+            self._model = SentenceTransformer(
+                self._settings.embedding_model_name,
+                local_files_only=self._settings.embedding_model_local_files_only,
+            )
+        except Exception as exc:  # pragma: no cover - depends on local model cache
+            raise RetrievalUnavailableError(
+                "Multilingual-E5-small is not available locally. Preload the model into the local "
+                "Hugging Face cache or set VERIDOSSIER_EMBEDDING_MODEL_LOCAL_FILES_ONLY=false "
+                "temporarily while preparing the demo machine."
+            ) from exc
+
+        return self._model
+
+
+class WorkspaceFaissIndex:
+    """Persist a rebuildable FAISS vector cache for one workspace."""
+
+    def __init__(self, settings: Settings, embedding_model: E5EmbeddingModel) -> None:
+        self._settings = settings
+        self._embedding_model = embedding_model
+
+    def has_any_index(self) -> bool:
+        """Return whether at least one local FAISS file already exists."""
+        return self._settings.vector_index_dir.exists() and any(
+            self._settings.vector_index_dir.glob("*.faiss")
+        )
+
+    def ensure_current(self, *, workspace_id: str, chunk_records: list[dict[str, Any]]) -> dict[str, Any]:
+        """Build or load the FAISS cache for the supplied workspace chunks."""
+        if not chunk_records:
+            return {"chunk_ids": []}
+
+        signature = self._signature(chunk_records)
+        metadata = self._read_metadata(workspace_id)
+        if metadata and metadata.get("signature") == signature and self._index_path(workspace_id).exists():
+            return metadata
+
+        return self._build(workspace_id=workspace_id, chunk_records=chunk_records, signature=signature)
+
+    def search(self, *, workspace_id: str, query: str, search_limit: int) -> list[int]:
+        """Return FAISS vector positions for the query."""
+        if search_limit <= 0:
+            return []
+
+        faiss = self._import_faiss()
+        query_embedding = self._as_float32_matrix(self._embedding_model.embed_query(query))
+        index = faiss.read_index(str(self._index_path(workspace_id)))
+        _, positions = index.search(query_embedding, search_limit)
+        return [int(position) for position in positions[0] if int(position) >= 0]
+
+    def _build(
+        self,
+        *,
+        workspace_id: str,
+        chunk_records: list[dict[str, Any]],
+        signature: str,
+    ) -> dict[str, Any]:
+        faiss = self._import_faiss()
+        embeddings = self._as_float32_matrix(
+            self._embedding_model.embed_passages(record["passage_text"] for record in chunk_records)
+        )
+        dimension = int(embeddings.shape[1])
+        index = faiss.IndexFlatIP(dimension)
+        index.add(embeddings)
+
+        self._settings.vector_index_dir.mkdir(parents=True, exist_ok=True)
+        faiss.write_index(index, str(self._index_path(workspace_id)))
+
+        metadata = {
+            "workspace_id": workspace_id,
+            "signature": signature,
+            "embedding_model": self._settings.embedding_model_name,
+            "chunk_ids": [str(record["_id"]) for record in chunk_records],
+        }
+        self._metadata_path(workspace_id).write_text(json.dumps(metadata, indent=2), encoding="utf-8")
+        return metadata
+
+    def _read_metadata(self, workspace_id: str) -> dict[str, Any] | None:
+        path = self._metadata_path(workspace_id)
+        if not path.exists():
+            return None
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            return None
+
+    def _signature(self, chunk_records: list[dict[str, Any]]) -> str:
+        digest = hashlib.sha256()
+        for record in chunk_records:
+            created_at = record.get("created_at")
+            if isinstance(created_at, datetime):
+                created_value = created_at.isoformat()
+            else:
+                created_value = str(created_at)
+            digest.update(f"{record['_id']}:{created_value}\n".encode("utf-8"))
+        return digest.hexdigest()
+
+    def _index_path(self, workspace_id: str) -> Path:
+        return self._settings.vector_index_dir / f"{self._safe_workspace_id(workspace_id)}.faiss"
+
+    def _metadata_path(self, workspace_id: str) -> Path:
+        return self._settings.vector_index_dir / f"{self._safe_workspace_id(workspace_id)}.json"
+
+    def _safe_workspace_id(self, workspace_id: str) -> str:
+        cleaned = re.sub(r"[^A-Za-z0-9_.-]+", "_", workspace_id).strip("._")
+        return cleaned or "workspace"
+
+    def _as_float32_matrix(self, values):
+        try:
+            import numpy as np
+        except ImportError as exc:  # pragma: no cover - exercised in a local runtime
+            raise RetrievalUnavailableError("numpy is not installed. Install the Day 3 dependencies first.") from exc
+
+        array = np.asarray(values, dtype="float32")
+        if array.ndim == 1:
+            array = array.reshape(1, -1)
+        return np.ascontiguousarray(array)
+
+    def _import_faiss(self):
+        try:
+            import faiss
+        except ImportError as exc:  # pragma: no cover - exercised in a local runtime
+            raise RetrievalUnavailableError("faiss-cpu is not installed. Install the Day 3 dependencies first.") from exc
+        return faiss
+
+
+class HybridRetrievalService:
+    """Retrieve local passages with E5 semantic search, MongoDB text search, and RRF."""
+
+    def __init__(
+        self,
+        database: MongoDatabase,
+        settings: Settings,
+        *,
+        embedding_model: E5EmbeddingModel | None = None,
+        vector_index: WorkspaceFaissIndex | None = None,
+    ) -> None:
+        self._database = database
+        self._settings = settings
+        self._embedding_model = embedding_model or E5EmbeddingModel(settings)
+        self._vector_index = vector_index or WorkspaceFaissIndex(settings, self._embedding_model)
+
+    @property
+    def is_model_loaded(self) -> bool:
+        """Return whether the E5 model is already resident in memory."""
+        return self._embedding_model.is_loaded
+
+    @property
+    def has_vector_index(self) -> bool:
+        """Return whether any FAISS vector cache exists on disk."""
+        return self._vector_index.has_any_index()
+
+    @property
+    def _db(self):
+        return self._database.database
+
+    def search(self, request: SearchRequest) -> SearchResponse:
+        """Run workspace-scoped semantic and keyword retrieval without generating an answer."""
+        chunk_records = self._workspace_chunks(request.workspace_id)
+        if not chunk_records:
+            return SearchResponse(workspace_id=request.workspace_id, query=request.query, results=[])
+
+        chunks_by_id = {str(record["_id"]): record for record in chunk_records}
+        document_object_ids = self._document_object_ids(request.document_ids)
+        semantic_ids = self._semantic_results(
+            request=request,
+            chunk_records=chunk_records,
+            chunks_by_id=chunks_by_id,
+            document_object_ids=document_object_ids,
+        )
+        keyword_ids = self._keyword_results(request=request, document_object_ids=document_object_ids)
+        fused_scores = reciprocal_rank_fusion(
+            [semantic_ids, keyword_ids],
+            k=self._settings.hybrid_rrf_k,
+        )
+        semantic_ranks = first_ranks(semantic_ids)
+        keyword_ranks = first_ranks(keyword_ids)
+        document_titles = self._document_titles(chunk_records, workspace_id=request.workspace_id)
+
+        ranked_ids = sorted(
+            fused_scores,
+            key=lambda chunk_id: (
+                -fused_scores[chunk_id],
+                semantic_ranks.get(chunk_id, 10_000),
+                keyword_ranks.get(chunk_id, 10_000),
+            ),
+        )[: request.limit]
+
+        results = [
+            self._result(
+                chunk_id=chunk_id,
+                record=chunks_by_id[chunk_id],
+                document_titles=document_titles,
+                semantic_rank=semantic_ranks.get(chunk_id),
+                keyword_rank=keyword_ranks.get(chunk_id),
+                hybrid_rank=rank,
+                hybrid_score=fused_scores[chunk_id],
+            )
+            for rank, chunk_id in enumerate(ranked_ids, start=1)
+            if chunk_id in chunks_by_id
+        ]
+        return SearchResponse(workspace_id=request.workspace_id, query=request.query, results=results)
+
+    def _workspace_chunks(self, workspace_id: str) -> list[dict[str, Any]]:
+        records = self._db.chunks.find({"workspace_id": workspace_id}).sort(
+            [("document_id", ASCENDING), ("page_number", ASCENDING), ("passage_position", ASCENDING)]
+        )
+        return list(records)
+
+    def _semantic_results(
+        self,
+        *,
+        request: SearchRequest,
+        chunk_records: list[dict[str, Any]],
+        chunks_by_id: dict[str, dict[str, Any]],
+        document_object_ids: list[ObjectId],
+    ) -> list[str]:
+        if request.document_ids and not document_object_ids:
+            return []
+
+        metadata = self._vector_index.ensure_current(
+            workspace_id=request.workspace_id,
+            chunk_records=chunk_records,
+        )
+        chunk_ids = metadata.get("chunk_ids", [])
+        if not chunk_ids:
+            return []
+
+        search_limit = len(chunk_ids) if request.agency_filters or request.document_ids else min(
+            len(chunk_ids),
+            max(self._settings.semantic_candidate_pool_size, request.limit * 10),
+        )
+        positions = self._vector_index.search(
+            workspace_id=request.workspace_id,
+            query=request.query,
+            search_limit=search_limit,
+        )
+        ranked_chunk_ids: list[str] = []
+        for position in positions:
+            if position >= len(chunk_ids):
+                continue
+            chunk_id = chunk_ids[position]
+            record = chunks_by_id.get(chunk_id)
+            if record and self._matches_filters(record, request.agency_filters, document_object_ids):
+                ranked_chunk_ids.append(chunk_id)
+        return ranked_chunk_ids[: max(request.limit * 4, 20)]
+
+    def _keyword_results(
+        self,
+        *,
+        request: SearchRequest,
+        document_object_ids: list[ObjectId],
+    ) -> list[str]:
+        query: dict[str, Any] = {
+            "workspace_id": request.workspace_id,
+            "$text": {"$search": request.query},
+        }
+        if request.agency_filters:
+            query["agency"] = {"$in": request.agency_filters}
+        if request.document_ids:
+            query["document_id"] = {"$in": document_object_ids}
+
+        projection = {"score": {"$meta": "textScore"}}
+        try:
+            cursor = (
+                self._db.chunks.find(query, projection)
+                .sort([("score", {"$meta": "textScore"})])
+                .limit(max(request.limit * 4, 20))
+            )
+            return [str(record["_id"]) for record in cursor]
+        except OperationFailure:
+            return []
+
+    def _document_titles(
+        self,
+        chunk_records: list[dict[str, Any]],
+        *,
+        workspace_id: str,
+    ) -> dict[str, str]:
+        document_ids = list({record["document_id"] for record in chunk_records})
+        documents = self._db.documents.find(
+            {"workspace_id": workspace_id, "_id": {"$in": document_ids}},
+            {"title": 1},
+        )
+        return {str(record["_id"]): record.get("title", "Untitled document") for record in documents}
+
+    def _matches_filters(
+        self,
+        record: dict[str, Any],
+        agency_filters: list[str],
+        document_object_ids: list[ObjectId],
+    ) -> bool:
+        if agency_filters and record.get("agency") not in agency_filters:
+            return False
+        if document_object_ids and record.get("document_id") not in document_object_ids:
+            return False
+        return True
+
+    def _document_object_ids(self, document_ids: list[str]) -> list[ObjectId]:
+        object_ids: list[ObjectId] = []
+        for document_id in document_ids:
+            try:
+                object_ids.append(ObjectId(document_id))
+            except InvalidId:
+                return []
+        return object_ids
+
+    def _result(
+        self,
+        *,
+        chunk_id: str,
+        record: dict[str, Any],
+        document_titles: dict[str, str],
+        semantic_rank: int | None,
+        keyword_rank: int | None,
+        hybrid_rank: int,
+        hybrid_score: float,
+    ) -> SearchResult:
+        document_id = str(record["document_id"])
+        return SearchResult(
+            chunk_id=chunk_id,
+            document_id=document_id,
+            document_title=record.get("document_title") or document_titles.get(document_id, "Untitled document"),
+            agency=record["agency"],
+            language=record["language"],
+            page_number=record["page_number"],
+            passage_position=record["passage_position"],
+            passage_text=record["passage_text"],
+            semantic_rank=semantic_rank,
+            keyword_rank=keyword_rank,
+            hybrid_rank=hybrid_rank,
+            hybrid_score=round(hybrid_score, 6),
+        )

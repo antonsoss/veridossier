@@ -17,9 +17,9 @@ DOCUMENTS = [
         "Health Canada",
         "Stability Guidance for Biologic Products",
         [
-            "Sponsors should maintain stability evidence for the proposed storage conditions.",
-            "Accelerated studies may support risk assessment but do not replace long-term data.",
-            "Labels should identify storage temperature, container closure, and expiry conditions.",
+            "Under ICH Q1A(R2), sponsors should maintain long-term stability evidence for the proposed shelf life, storage conditions, and container closure system. NDS section 3.2.P.8 should link shelf-life claims to supporting batches.",
+            "Accelerated studies may support risk assessment for temperature excursions and shipping conditions, but they do not replace long-term data for the proposed commercial shelf life.",
+            "Labels should identify storage temperature, container closure, expiry conditions, and any in-use handling instructions that affect product quality.",
         ],
     ),
     (
@@ -27,9 +27,9 @@ DOCUMENTS = [
         "FDA",
         "Labeling Safety Update",
         [
-            "Safety updates should describe clinically meaningful changes in known risks.",
-            "Patient-facing materials should remain consistent with the approved label.",
-            "Post-market signal reviews should be documented with traceable rationale.",
+            "Safety updates for Product Asteraban should describe clinically meaningful changes in known risks and explain the label sections affected by the change.",
+            "Patient-facing materials should remain consistent with the approved label, including dose instructions, contraindications, and risk-minimization language.",
+            "Post-market signal reviews should be documented with traceable rationale, reviewer ownership, and links to source safety data.",
         ],
     ),
     (
@@ -37,9 +37,9 @@ DOCUMENTS = [
         "EMA",
         "Quality Variation Note",
         [
-            "Quality variations should include the proposed change and its supporting data.",
-            "Manufacturing process changes should include comparability evidence.",
-            "Risk controls should be proportionate to product complexity and patient impact.",
+            "Quality variations should include the proposed change and its supporting data. Variation Type II under Annex 16 should explain why the change is material to the marketing authorization.",
+            "Manufacturing process changes should include comparability evidence across representative lots, analytical methods, and acceptance criteria.",
+            "Risk controls should be proportionate to product complexity and patient impact, with residual risk linked to monitoring commitments.",
         ],
     ),
     (
@@ -47,9 +47,9 @@ DOCUMENTS = [
         "Health Canada",
         "Clinical Evidence Summary",
         [
-            "Clinical summaries should explain population selection and endpoint relevance.",
-            "Missing data assumptions should be stated alongside sensitivity analyses.",
-            "Benefit-risk conclusions should link back to submitted evidence tables.",
+            "CTA section 5.1 clinical summaries should explain population selection, endpoint relevance, and how the proposed indication is supported.",
+            "Missing data assumptions should be stated alongside sensitivity analyses so reviewers can reproduce the interpretation of primary outcomes.",
+            "Benefit-risk conclusions should link back to submitted evidence tables and explain unresolved uncertainty for the target population.",
         ],
     ),
     (
@@ -57,9 +57,9 @@ DOCUMENTS = [
         "EMA",
         "Pharmacovigilance Process Note",
         [
-            "Signal validation should document source, seriousness, and expectedness.",
-            "Periodic reports should summarize emerging safety information.",
-            "Corrective actions should identify ownership and completion evidence.",
+            "Signal validation under GVP Module IX should document source, seriousness, expectedness, and the reason a safety concern is accepted or closed.",
+            "Periodic safety update reports should summarize emerging safety information, exposure context, and any change to the benefit-risk profile.",
+            "Corrective actions should identify ownership, due dates, completion evidence, and follow-up checks after implementation.",
         ],
     ),
 ]

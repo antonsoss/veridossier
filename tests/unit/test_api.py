@@ -7,6 +7,8 @@ from fastapi.testclient import TestClient
 from veridossier.api.main import app
 from veridossier.database import MongoDatabase
 from veridossier.domain.documents import DocumentDetail, DocumentSummary, PassageResponse
+from veridossier.domain.search import SearchResponse, SearchResult
+from veridossier.retrieval.service import RetrievalUnavailableError
 from veridossier.storage.documents import DocumentStore, DuplicateDocumentError
 
 
@@ -140,3 +142,85 @@ def test_get_document_returns_page_aware_passages(monkeypatch) -> None:
     assert response.status_code == 200
     assert response.json()["passages"][0]["page_number"] == 2
     assert response.json()["passages"][0]["passage_position"] == 1
+
+
+def test_search_retrieves_ranked_evidence_without_generation(monkeypatch) -> None:
+    _stub_database(monkeypatch)
+    captured = {}
+
+    class FakeRetrievalService:
+        @property
+        def has_vector_index(self):
+            return False
+
+        @property
+        def is_model_loaded(self):
+            return False
+
+        def search(self, request):
+            captured["request"] = request
+            return SearchResponse(
+                workspace_id=request.workspace_id,
+                query=request.query,
+                results=[
+                    SearchResult(
+                        chunk_id="64df7f0f0f0f0f0f0f0f0f11",
+                        document_id="64df7f0f0f0f0f0f0f0f0f0f",
+                        document_title="Demo Guidance",
+                        agency="Health Canada",
+                        language="en",
+                        page_number=2,
+                        passage_position=1,
+                        passage_text="Shelf-life evidence appears here.",
+                        semantic_rank=1,
+                        keyword_rank=2,
+                        hybrid_rank=1,
+                        hybrid_score=0.032522,
+                    )
+                ],
+            )
+
+    with TestClient(app) as client:
+        client.app.state.retrieval_service = FakeRetrievalService()
+        response = client.post(
+            "/api/search",
+            json={
+                "workspace_id": "demo",
+                "query": "What evidence supports the proposed shelf life?",
+                "agency_filters": ["Health Canada"],
+                "document_ids": [],
+                "limit": 6,
+            },
+        )
+
+    assert response.status_code == 200
+    assert captured["request"].workspace_id == "demo"
+    assert captured["request"].agency_filters == ["Health Canada"]
+    assert response.json()["results"][0]["document_title"] == "Demo Guidance"
+    assert response.json()["results"][0]["hybrid_rank"] == 1
+
+
+def test_search_reports_when_local_retrieval_stack_is_unavailable(monkeypatch) -> None:
+    _stub_database(monkeypatch)
+
+    class FakeRetrievalService:
+        @property
+        def has_vector_index(self):
+            return False
+
+        @property
+        def is_model_loaded(self):
+            return False
+
+        def search(self, request):
+            raise RetrievalUnavailableError("Multilingual-E5-small is not available locally.")
+
+    with TestClient(app) as client:
+        client.app.state.retrieval_service = FakeRetrievalService()
+        response = client.post(
+            "/api/search",
+            json={"workspace_id": "demo", "query": "shelf life", "limit": 6},
+        )
+
+    assert response.status_code == 503
+    assert "Multilingual-E5-small" in response.json()["detail"]

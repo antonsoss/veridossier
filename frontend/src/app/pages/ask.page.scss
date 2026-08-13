@@ -1,0 +1,139 @@
+.ask-panel,
+.empty-state,
+.evidence-debug {
+  box-sizing: border-box;
+  max-width: 56rem;
+  border: 1px solid var(--as-border);
+  border-radius: var(--as-radius);
+  padding: var(--as-space-6);
+  background: var(--as-surface);
+}
+
+.ask-panel {
+  display: grid;
+  gap: var(--as-space-5);
+  margin-bottom: var(--as-space-6);
+}
+
+.ask-panel mat-form-field {
+  width: 100%;
+}
+
+.ask-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--as-space-4);
+}
+
+.ask-actions span,
+.debug-heading span,
+.evidence-meta span,
+.empty-state p {
+  color: var(--as-text-muted);
+}
+
+.ask-actions span,
+.debug-heading span {
+  font-family: var(--as-font-mono);
+  font-size: 0.75rem;
+}
+
+.notice {
+  margin: 0;
+  border: 1px solid var(--as-border);
+  border-radius: var(--as-radius);
+  padding: var(--as-space-3);
+}
+
+.notice.error {
+  color: var(--as-error);
+}
+
+.empty-state {
+  margin-bottom: var(--as-space-6);
+}
+
+.debug-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--as-space-4);
+  margin-bottom: var(--as-space-5);
+}
+
+.debug-heading h2,
+.evidence-meta h3 {
+  margin: 0;
+}
+
+.evidence-stack {
+  display: grid;
+  gap: var(--as-space-4);
+}
+
+.evidence-card {
+  border-top: 1px solid var(--as-border);
+  padding-top: var(--as-space-4);
+}
+
+.evidence-card:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.evidence-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--as-space-4);
+}
+
+.evidence-meta h3 {
+  color: var(--as-text);
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.rank-grid {
+  display: grid;
+  gap: var(--as-space-3);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: var(--as-space-4) 0;
+}
+
+.rank-grid div {
+  border: 1px solid var(--as-border);
+  border-radius: var(--as-radius);
+  padding: var(--as-space-3);
+  background: var(--as-background);
+}
+
+.rank-grid dt {
+  color: var(--as-text-muted);
+  font-size: 0.75rem;
+}
+
+.rank-grid dd {
+  margin: var(--as-space-1) 0 0;
+  color: var(--as-text);
+  font-family: var(--as-font-mono);
+}
+
+.evidence-card p {
+  margin: 0;
+  color: var(--as-text);
+  line-height: 1.65;
+}
+
+@media (max-width: 42rem) {
+  .evidence-meta {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: var(--as-space-2);
+  }
+
+  .rank-grid {
+    grid-template-columns: 1fr;
+  }
+}

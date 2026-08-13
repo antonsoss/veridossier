@@ -41,7 +41,7 @@ The Angular frontend applies the Antonio Sosa Brand System from `antonsoss-brand
 
 ## Day 1 technology decisions
 
-The project uses the latest stable releases available on August 2, 2026. Exact direct versions and dependency lockfiles are kept in the repository.
+The project uses pinned stable releases. The Day 3 retrieval dependencies were checked against PyPI on August 13, 2026, and exact direct versions are kept in the repository.
 
 | Technology | Version | What it does |
 | --- | --- | --- |
@@ -51,6 +51,10 @@ The project uses the latest stable releases available on August 2, 2026. Exact d
 | pypdf | 6.14.2 | Extracts title metadata and page text from uploaded PDFs. |
 | PyMongo | 4.17.0 | Connects the Python application to local MongoDB. |
 | MongoDB | 8.2.12 | Stores document metadata and, later, extracted evidence. |
+| Sentence Transformers | 5.7.0 | Loads the local Multilingual-E5-small embedding model. |
+| Multilingual-E5-small | local model cache | Converts questions and page-aware passages into comparable vectors without sending text to an API. |
+| FAISS CPU | 1.15.0 | Stores a rebuildable local vector index that maps nearest vectors back to MongoDB chunk identifiers. |
+| NumPy | 2.5.2 | Holds embedding matrices in the format FAISS expects. |
 | Angular | 22.1 | Provides the local Library and Ask web interface. |
 | Angular Material | 22.1 | Supplies accessible UI building blocks without a cloud dependency. |
 | ReportLab | 5.0.0 | Generates synthetic local-only PDFs for MVP testing. |
@@ -102,7 +106,64 @@ During PDF ingestion, VeriDossier splits extracted page text into page-aware pas
 
 Passages never cross page boundaries. That keeps retrieval precise and lets future answers cite the original PDF page.
 
+## Day 3 hybrid retrieval
+
+Day 3 retrieves evidence only. It does not invoke Qwen or generate a final answer yet.
+
+The retrieval flow is:
+
+```text
+Question
+├── Semantic search: Multilingual-E5-small → FAISS → MongoDB chunk IDs
+└── Keyword search: MongoDB text index over passage text, document title, agency, and regulatory references
+    ↓
+Reciprocal-rank fusion
+    ↓
+Ranked page-aware evidence passages
+```
+
+MongoDB remains the authoritative source for passage text and metadata. FAISS stores only vectors plus the chunk identifier mapping needed to fetch the authoritative passage from MongoDB. The FAISS files are written under `runtime_data/vector_indexes/` and can be rebuilt from MongoDB at any time.
+
+The E5 model is configured with `local_files_only=true` by default. For a zero-egress demo, preload `intfloat/multilingual-e5-small` onto the machine before the demo, then run the app normally with outbound network access blocked. If you are preparing a local development machine and need to download the model once, temporarily set:
+
+```bash
+VERIDOSSIER_EMBEDDING_MODEL_LOCAL_FILES_ONLY=false
+```
+
+Then load the model once:
+
+```bash
+.venv/bin/python - <<'PY'
+from sentence_transformers import SentenceTransformer
+
+SentenceTransformer("intfloat/multilingual-e5-small")
+PY
+```
+
+Switch `VERIDOSSIER_EMBEDDING_MODEL_LOCAL_FILES_ONLY` back to `true` before presenting the zero-egress runtime.
+
+The Day 3 API endpoint is:
+
+```http
+POST /api/search
+```
+
+Example request:
+
+```json
+{
+  "workspace_id": "demo",
+  "query": "What evidence supports the proposed shelf life?",
+  "agency_filters": ["Health Canada", "FDA", "EMA"],
+  "document_ids": [],
+  "limit": 6
+}
+```
+
+The `/ask` page shows a temporary retrieval-debug view with passage text, document title, agency, page, semantic rank, keyword rank, and final hybrid rank.
+
 ## Status
 
 Day 1 full-stack foundation: Angular, FastAPI, and MongoDB with live system status.
 Day 2 document ingestion: local PDF upload, page-aware passages, MongoDB document storage, and Library management.
+Day 3 hybrid retrieval: local E5 embeddings, FAISS vector indexing, MongoDB keyword search, reciprocal-rank fusion, and retrieval-debug UI.

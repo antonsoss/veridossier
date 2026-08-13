@@ -12,7 +12,9 @@ from pydantic import BaseModel
 
 from veridossier.database import MongoDatabase
 from veridossier.domain.documents import DocumentDetail, DocumentSummary, DocumentUploadMetadata
+from veridossier.domain.search import SearchRequest, SearchResponse
 from veridossier.ingestion.pdf import PdfIngestionError
+from veridossier.retrieval.service import HybridRetrievalService, RetrievalUnavailableError
 from veridossier.settings import get_settings
 from veridossier.storage.documents import DocumentNotFoundError, DocumentStore, DuplicateDocumentError
 
@@ -22,8 +24,8 @@ class SystemStatus(BaseModel):
 
     status: Literal["healthy", "degraded"]
     mongodb: Literal["connected", "disconnected"]
-    vector_index: Literal["not_initialized"] = "not_initialized"
-    local_model: Literal["not_loaded"] = "not_loaded"
+    vector_index: Literal["ready", "not_initialized"] = "not_initialized"
+    local_model: Literal["loaded", "not_loaded"] = "not_loaded"
     zero_egress: bool
 
 
@@ -35,6 +37,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     database.connect()
     app.state.database = database
     app.state.document_store = DocumentStore(database, settings)
+    app.state.retrieval_service = HybridRetrievalService(database, settings)
     if database.status() == "connected":
         app.state.document_store.ensure_indexes()
     yield
@@ -47,9 +50,12 @@ app = FastAPI(title="VeriDossier API", version="0.1.0", lifespan=lifespan)
 def build_status(request: Request) -> SystemStatus:
     """Build the current system status without duplicating endpoint logic."""
     mongodb_status = request.app.state.database.status()
+    retrieval_service = request.app.state.retrieval_service
     return SystemStatus(
         status="healthy" if mongodb_status == "connected" else "degraded",
         mongodb=mongodb_status,
+        vector_index="ready" if retrieval_service.has_vector_index else "not_initialized",
+        local_model="loaded" if retrieval_service.is_model_loaded else "not_loaded",
         zero_egress=get_settings().zero_egress,
     )
 
@@ -151,3 +157,12 @@ def delete_document(
     except DocumentNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@app.post("/api/search", response_model=SearchResponse)
+def search_evidence(search_request: SearchRequest, request: Request) -> SearchResponse:
+    """Retrieve ranked passages without invoking a local answer-generation model."""
+    try:
+        return request.app.state.retrieval_service.search(search_request)
+    except RetrievalUnavailableError as exc:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc

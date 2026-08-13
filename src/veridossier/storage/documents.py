@@ -25,6 +25,7 @@ from veridossier.ingestion.pdf import (
     extract_pdf,
     validate_pdf_bytes,
 )
+from veridossier.retrieval.references import extract_regulatory_references
 from veridossier.settings import Settings
 
 
@@ -52,7 +53,7 @@ class DocumentStore:
         return self._database.database
 
     def ensure_indexes(self) -> None:
-        """Create the document, chunk, and audit indexes required by Day 2."""
+        """Create the document, chunk, keyword, and audit indexes required by the MVP."""
         documents = self._db.documents
         chunks = self._db.chunks
         audit_events = self._db.audit_events
@@ -91,6 +92,16 @@ class DocumentStore:
         chunks.create_index([("workspace_id", ASCENDING), ("agency", ASCENDING)], name="chunks_by_agency")
         chunks.create_index([("workspace_id", ASCENDING), ("language", ASCENDING)], name="chunks_by_language")
         chunks.create_index([("workspace_id", ASCENDING)], name="chunks_workspace_isolation")
+        chunks.create_index(
+            [
+                ("passage_text", "text"),
+                ("document_title", "text"),
+                ("agency", "text"),
+                ("regulatory_references", "text"),
+            ],
+            default_language="none",
+            name="chunks_keyword_text",
+        )
 
         audit_events.create_index(
             [("workspace_id", ASCENDING), ("created_at", DESCENDING)],
@@ -142,6 +153,10 @@ class DocumentStore:
                 "workspace_id": metadata.workspace_id,
                 "agency": metadata.agency,
                 "language": metadata.language,
+                "document_title": extracted_pdf.title,
+                "regulatory_references": extract_regulatory_references(
+                    f"{extracted_pdf.title}\n{passage.passage_text}"
+                ),
                 "page_number": passage.page_number,
                 "passage_position": passage.passage_position,
                 "passage_text": passage.passage_text,
