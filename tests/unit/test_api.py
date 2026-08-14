@@ -7,8 +7,11 @@ from fastapi.testclient import TestClient
 from veridossier.api.main import app
 from veridossier.database import MongoDatabase
 from veridossier.domain.documents import DocumentDetail, DocumentSummary, PassageResponse
+from veridossier.domain.evidence import EvidenceChunk
+from veridossier.domain.questions import GenerationTimings, QuestionResponse
 from veridossier.domain.search import SearchResponse, SearchResult
-from veridossier.retrieval.service import RetrievalUnavailableError
+from veridossier.retrieval.service import HybridRetrievalService, RetrievalUnavailableError
+from veridossier.storage.evidence import EvidenceNotFoundError
 from veridossier.storage.documents import DocumentStore, DuplicateDocumentError
 
 
@@ -16,6 +19,8 @@ def _stub_database(monkeypatch, *, status: str = "connected") -> None:
     monkeypatch.setattr(MongoDatabase, "connect", lambda self: None)
     monkeypatch.setattr(MongoDatabase, "status", lambda self: status)
     monkeypatch.setattr(DocumentStore, "ensure_indexes", lambda self: None)
+    monkeypatch.setattr(HybridRetrievalService, "has_vector_index", property(lambda self: False))
+    monkeypatch.setattr(HybridRetrievalService, "is_model_loaded", property(lambda self: False))
 
 
 def _document_summary() -> DocumentSummary:
@@ -224,3 +229,91 @@ def test_search_reports_when_local_retrieval_stack_is_unavailable(monkeypatch) -
 
     assert response.status_code == 503
     assert "Multilingual-E5-small" in response.json()["detail"]
+
+
+def test_answer_question_returns_validated_local_answer(monkeypatch) -> None:
+    _stub_database(monkeypatch)
+    captured = {}
+
+    class FakeQuestionAnsweringService:
+        def answer(self, request):
+            captured["request"] = request
+            return QuestionResponse(
+                status="answered",
+                answer="Long-term stability evidence supports the proposed shelf life.",
+                claims=[
+                    {
+                        "statement": "Long-term stability evidence supports shelf life.",
+                        "chunk_id": "64df7f0f0f0f0f0f0f0f0f11",
+                        "quote": "Long-term stability evidence",
+                        "document_title": "Stability Guidance",
+                        "agency": "Health Canada",
+                        "page_number": 1,
+                    }
+                ],
+                evidence=[],
+                timings_ms=GenerationTimings(
+                    retrieval_ms=10,
+                    generation_ms=100,
+                    validation_ms=2,
+                    total_ms=112,
+                ),
+            )
+
+    with TestClient(app) as client:
+        client.app.state.question_answering_service = FakeQuestionAnsweringService()
+        response = client.post(
+            "/api/questions",
+            json={
+                "workspace_id": "demo",
+                "question": "What evidence supports the proposed shelf life?",
+                "agency_filters": ["Health Canada"],
+                "document_ids": [],
+                "limit": 6,
+            },
+        )
+
+    assert response.status_code == 200
+    assert captured["request"].question == "What evidence supports the proposed shelf life?"
+    assert response.json()["status"] == "answered"
+    assert response.json()["claims"][0]["page_number"] == 1
+
+
+def test_get_evidence_returns_authoritative_chunk(monkeypatch) -> None:
+    _stub_database(monkeypatch)
+
+    class FakeEvidenceStore:
+        def get_chunk(self, *, chunk_id, workspace_id):
+            return EvidenceChunk(
+                chunk_id=chunk_id,
+                document_id="64df7f0f0f0f0f0f0f0f0f0f",
+                workspace_id=workspace_id,
+                document_title="Stability Guidance",
+                agency="Health Canada",
+                language="en",
+                page_number=1,
+                passage_position=1,
+                passage_text="Long-term stability evidence should support the proposed shelf life.",
+            )
+
+    with TestClient(app) as client:
+        client.app.state.evidence_store = FakeEvidenceStore()
+        response = client.get("/api/evidence/64df7f0f0f0f0f0f0f0f0f11")
+
+    assert response.status_code == 200
+    assert response.json()["chunk_id"] == "64df7f0f0f0f0f0f0f0f0f11"
+    assert response.json()["document_title"] == "Stability Guidance"
+
+
+def test_get_evidence_404s_for_missing_chunks(monkeypatch) -> None:
+    _stub_database(monkeypatch)
+
+    class FakeEvidenceStore:
+        def get_chunk(self, *, chunk_id, workspace_id):
+            raise EvidenceNotFoundError("Evidence chunk not found.")
+
+    with TestClient(app) as client:
+        client.app.state.evidence_store = FakeEvidenceStore()
+        response = client.get("/api/evidence/missing")
+
+    assert response.status_code == 404

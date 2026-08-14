@@ -1,4 +1,4 @@
-"""Run the Day 3 top-five retrieval smoke evaluation against the local API."""
+"""Run the top-five retrieval smoke evaluation against the local API."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 
-DEFAULT_QUESTIONS_PATH = Path(__file__).with_name("day3_retrieval_questions.json")
+DEFAULT_QUESTIONS_PATH = Path(__file__).with_name("retrieval_questions.json")
 
 
 def main() -> None:

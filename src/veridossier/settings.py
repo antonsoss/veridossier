@@ -25,6 +25,16 @@ class Settings(BaseSettings):
     embedding_batch_size: int = 32
     semantic_candidate_pool_size: int = 50
     hybrid_rrf_k: int = 60
+    llama_command: str = "llama"
+    generation_model_ref: str = "Qwen/Qwen3-4B-GGUF:Q4_K_M"
+    generation_model_path: Path | None = None
+    generation_model_auto_download: bool = False
+    generation_max_evidence_passages: int = 6
+    generation_max_passage_chars: int = 1_200
+    generation_max_tokens: int = 900
+    generation_context_size: int = 8_192
+    generation_temperature: float = 0.2
+    generation_timeout_seconds: int = 180
 
     @property
     def document_storage_dir(self) -> Path:

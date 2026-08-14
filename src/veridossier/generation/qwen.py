@@ -1,0 +1,162 @@
+"""Local Qwen generation through llama.cpp."""
+
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+from json import JSONDecodeError
+from pathlib import Path
+from typing import Any
+
+from veridossier.domain.questions import GeneratedClaim
+from veridossier.settings import Settings
+
+
+class GenerationUnavailableError(RuntimeError):
+    """Raised when llama.cpp or Qwen cannot produce structured output."""
+
+
+class GeneratedAnswer:
+    """Parsed structured output produced by the local model."""
+
+    def __init__(self, *, answer: str, claims: list[GeneratedClaim]) -> None:
+        self.answer = answer
+        self.claims = claims
+
+
+class LocalQwenGenerator:
+    """Invoke llama.cpp locally and parse the required JSON response."""
+
+    def __init__(self, settings: Settings) -> None:
+        self._settings = settings
+
+    def generate(self, prompt: str) -> GeneratedAnswer:
+        """Generate structured JSON with a local Qwen GGUF model."""
+        command = self._build_command(prompt)
+        completed = self._run(command)
+        return self._parse_output(completed.stdout)
+
+    def prepare(self) -> None:
+        """Warm or download the configured Qwen model through llama.cpp."""
+        command = self._build_command(
+            'Return exactly this JSON: {"answer":"","claims":[]}',
+            max_tokens=16,
+        )
+        self._run(command)
+
+    def _run(self, command: list[str]) -> subprocess.CompletedProcess[str]:
+        try:
+            completed = subprocess.run(
+                command,
+                check=False,
+                capture_output=True,
+                stdin=subprocess.DEVNULL,
+                text=True,
+                timeout=self._settings.generation_timeout_seconds,
+            )
+        except FileNotFoundError as exc:
+            raise GenerationUnavailableError(
+                "llama.cpp is not installed or VERIDOSSIER_LLAMA_COMMAND points to the wrong command."
+            ) from exc
+        except subprocess.TimeoutExpired as exc:
+            raise GenerationUnavailableError("Local Qwen generation timed out.") from exc
+
+        if completed.returncode != 0:
+            detail = completed.stderr.strip() or completed.stdout.strip() or "Unknown llama.cpp error."
+            raise GenerationUnavailableError(f"Local Qwen generation failed: {detail}")
+
+        return completed
+
+    def _build_command(self, prompt: str, *, max_tokens: int | None = None) -> list[str]:
+        llama_command = self._resolved_llama_command()
+        command = [llama_command]
+        command_name = Path(llama_command).name
+        if command_name == "llama":
+            command.append("cli")
+
+        if self._settings.generation_model_path:
+            command.extend(["-m", str(self._settings.generation_model_path)])
+        else:
+            command.extend(["-hf", self._settings.generation_model_ref])
+
+        command.extend(
+            [
+                "--jinja",
+                "--single-turn",
+                "--simple-io",
+                "--log-disable",
+                "--no-display-prompt",
+                "--no-show-timings",
+                "--color",
+                "off",
+                "--reasoning",
+                "off",
+                "--json-schema",
+                self._structured_answer_schema(),
+                "--temp",
+                str(self._settings.generation_temperature),
+                "-c",
+                str(self._settings.generation_context_size),
+                "-n",
+                str(max_tokens or self._settings.generation_max_tokens),
+                "-p",
+                prompt,
+            ]
+        )
+        return command
+
+    def _resolved_llama_command(self) -> str:
+        if self._settings.llama_command == "llama" and shutil.which("llama") is None:
+            if shutil.which("llama-cli") is not None:
+                return "llama-cli"
+        return self._settings.llama_command
+
+    def _structured_answer_schema(self) -> str:
+        """Return a compact JSON schema for llama.cpp constrained decoding."""
+        return json.dumps(
+            {
+                "type": "object",
+                "additionalProperties": False,
+                "properties": {
+                    "answer": {"type": "string"},
+                    "claims": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": False,
+                            "properties": {
+                                "statement": {"type": "string"},
+                                "chunk_id": {"type": "string"},
+                                "quote_id": {"type": "string"},
+                                "quote": {"type": "string"},
+                            },
+                            "required": ["statement", "chunk_id", "quote_id", "quote"],
+                        },
+                    },
+                },
+                "required": ["answer", "claims"],
+            },
+            separators=(",", ":"),
+        )
+
+    def _parse_output(self, output: str) -> GeneratedAnswer:
+        decoder = json.JSONDecoder()
+        for index, character in enumerate(output):
+            if character != "{":
+                continue
+            try:
+                payload, _ = decoder.raw_decode(output[index:])
+            except JSONDecodeError:
+                continue
+            if isinstance(payload, dict):
+                return self._build_answer(payload)
+        raise GenerationUnavailableError("Local Qwen did not return valid structured JSON.")
+
+    def _build_answer(self, payload: dict[str, Any]) -> GeneratedAnswer:
+        try:
+            claims = [GeneratedClaim(**claim) for claim in payload.get("claims", [])]
+        except Exception as exc:
+            raise GenerationUnavailableError("Local Qwen returned invalid claim JSON.") from exc
+
+        return GeneratedAnswer(answer=str(payload.get("answer", "")).strip(), claims=claims)

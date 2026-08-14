@@ -12,10 +12,16 @@ from pydantic import BaseModel
 
 from veridossier.database import MongoDatabase
 from veridossier.domain.documents import DocumentDetail, DocumentSummary, DocumentUploadMetadata
+from veridossier.domain.evidence import EvidenceChunk
+from veridossier.domain.questions import QuestionRequest, QuestionResponse
 from veridossier.domain.search import SearchRequest, SearchResponse
+from veridossier.evidence.validation import CitationValidator
+from veridossier.generation.questions import QuestionAnsweringService
+from veridossier.generation.qwen import GenerationUnavailableError, LocalQwenGenerator
 from veridossier.ingestion.pdf import PdfIngestionError
 from veridossier.retrieval.service import HybridRetrievalService, RetrievalUnavailableError
 from veridossier.settings import get_settings
+from veridossier.storage.evidence import EvidenceNotFoundError, EvidenceStore
 from veridossier.storage.documents import DocumentNotFoundError, DocumentStore, DuplicateDocumentError
 
 
@@ -37,9 +43,19 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     database.connect()
     app.state.database = database
     app.state.document_store = DocumentStore(database, settings)
+    app.state.evidence_store = EvidenceStore(database)
     app.state.retrieval_service = HybridRetrievalService(database, settings)
+    qwen_generator = LocalQwenGenerator(settings)
+    app.state.question_answering_service = QuestionAnsweringService(
+        retrieval_service=app.state.retrieval_service,
+        generator=qwen_generator,
+        citation_validator=CitationValidator(app.state.evidence_store),
+        settings=settings,
+    )
     if settings.embedding_model_auto_download:
         app.state.retrieval_service.prepare_embedding_model()
+    if settings.generation_model_auto_download:
+        qwen_generator.prepare()
     if database.status() == "connected":
         app.state.document_store.ensure_indexes()
     yield
@@ -168,3 +184,28 @@ def search_evidence(search_request: SearchRequest, request: Request) -> SearchRe
         return request.app.state.retrieval_service.search(search_request)
     except RetrievalUnavailableError as exc:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
+
+
+@app.post("/api/questions", response_model=QuestionResponse)
+def answer_question(question_request: QuestionRequest, request: Request) -> QuestionResponse:
+    """Generate a locally supported answer with validated citations."""
+    try:
+        return request.app.state.question_answering_service.answer(question_request)
+    except (RetrievalUnavailableError, GenerationUnavailableError) as exc:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
+
+
+@app.get("/api/evidence/{chunk_id}", response_model=EvidenceChunk)
+def get_evidence(
+    chunk_id: str,
+    request: Request,
+    workspace_id: Annotated[str | None, Query(min_length=1, max_length=120)] = None,
+) -> EvidenceChunk:
+    """Return one authoritative passage by chunk identifier."""
+    try:
+        return request.app.state.evidence_store.get_chunk(
+            chunk_id=chunk_id,
+            workspace_id=workspace_id or get_settings().default_workspace_id,
+        )
+    except EvidenceNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc

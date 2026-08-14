@@ -1,44 +1,81 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { SearchResult, SearchService } from '../services/search.service';
+import { DocumentService, DocumentSummary } from '../services/document.service';
+import { QuestionResponse, QuestionService } from '../services/question.service';
 
 @Component({
   selector: 'app-ask-page',
   imports: [MatButtonModule, MatFormFieldModule, MatInputModule, ReactiveFormsModule],
   template: `
     <section class="page-heading">
-      <p class="eyebrow">Hybrid retrieval debug</p>
-      <h1>Find the evidence before generating the answer.</h1>
+      <p class="eyebrow">Local grounded answers</p>
+      <h1>Ask your private evidence base.</h1>
       <p class="lede">
-        Ask a regulatory question and inspect the local passages retrieved from MongoDB and FAISS.
-        No Qwen response is generated on Day 3.
+        VeriDossier retrieves local passages, asks Qwen through llama.cpp, then validates every
+        citation before showing an answer.
       </p>
     </section>
 
-    <form class="ask-panel" [formGroup]="searchForm" (ngSubmit)="retrieveEvidence()">
+    <form class="ask-panel" [formGroup]="questionForm" (ngSubmit)="askQuestion()">
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Question</mat-label>
         <textarea
           matInput
           rows="4"
-          formControlName="query"
+          formControlName="question"
           placeholder="What evidence supports the proposed shelf life?"
         ></textarea>
       </mat-form-field>
 
-      <div class="ask-actions">
-        <button mat-flat-button type="submit" [disabled]="searchForm.invalid || isSearching()">
-          @if (isSearching()) {
-            Retrieving...
+      <section class="filter-grid" aria-label="Question filters">
+        <fieldset class="filter-card">
+          <legend>Agency filters</legend>
+          @for (agency of agencyOptions; track agency) {
+            <label class="checkbox-row">
+              <input
+                #agencyCheckbox
+                type="checkbox"
+                [checked]="selectedAgencies().includes(agency)"
+                (change)="toggleAgency(agency, agencyCheckbox.checked)"
+              />
+              {{ agency }}
+            </label>
+          }
+        </fieldset>
+
+        <fieldset class="filter-card">
+          <legend>Document filters</legend>
+          @if (documents().length) {
+            @for (document of documents(); track document.document_id) {
+              <label class="checkbox-row">
+                <input
+                  #documentCheckbox
+                  type="checkbox"
+                  [checked]="selectedDocumentIds().includes(document.document_id)"
+                  (change)="toggleDocument(document.document_id, documentCheckbox.checked)"
+                />
+                {{ document.title }}
+              </label>
+            }
           } @else {
-            Retrieve evidence
+            <p class="muted">Upload documents in Library to filter by source.</p>
+          }
+        </fieldset>
+      </section>
+
+      <div class="ask-actions">
+        <button mat-flat-button type="submit" [disabled]="questionForm.invalid || isAsking()">
+          @if (isAsking()) {
+            Generating locally...
+          } @else {
+            Generate supported answer
           }
         </button>
-        <span>Workspace: demo · Limit: 6 passages</span>
+        <span>Workspace: demo · No streaming this week</span>
       </div>
 
       @if (errorMessage()) {
@@ -46,103 +83,153 @@ import { SearchResult, SearchService } from '../services/search.service';
       }
     </form>
 
-    @if (hasSearched() && !results().length && !isSearching() && !errorMessage()) {
-      <section class="empty-state">
-        <span class="empty-mark" aria-hidden="true">0</span>
-        <h2>No evidence found yet</h2>
-        <p>Upload a PDF in Library, then retry the same question here.</p>
-      </section>
-    }
-
-    @if (results().length) {
-      <section class="evidence-debug" aria-label="Retrieved evidence">
-        <div class="debug-heading">
-          <h2>Retrieved evidence</h2>
-          <span>{{ results().length }} passages</span>
+    @if (answer(); as response) {
+      <section
+        class="answer-panel"
+        [class.insufficient]="response.status === 'insufficient_evidence'"
+      >
+        <div class="answer-heading">
+          <div>
+            <p class="eyebrow">Answer status</p>
+            <h2>
+              {{ response.status === 'answered' ? 'Supported answer' : 'Insufficient evidence' }}
+            </h2>
+          </div>
+          <span class="status-pill" [class.warning]="response.status === 'insufficient_evidence'">
+            {{ response.status }}
+          </span>
         </div>
 
-        <div class="evidence-stack">
-          @for (result of results(); track result.chunk_id) {
-            <article class="evidence-card">
-              <div class="evidence-meta">
-                <h3>{{ result.document_title }}</h3>
-                <span>{{ result.agency }} · Page {{ result.page_number }}</span>
-              </div>
+        <p class="answer-text">{{ response.answer }}</p>
 
-              <dl class="rank-grid">
-                <div>
-                  <dt>Semantic</dt>
-                  <dd>{{ rankLabel(result.semantic_rank) }}</dd>
+        @if (response.claims.length) {
+          <div class="claim-stack" aria-label="Validated claims">
+            @for (claim of response.claims; track claim.chunk_id + claim.statement) {
+              <article class="claim-card">
+                <p>{{ claim.statement }}</p>
+                <div class="citation-chips" aria-label="Citation">
+                  <span class="citation-chip"
+                    >{{ claim.document_title }} · p. {{ claim.page_number }}</span
+                  >
+                  <span class="citation-chip">{{ claim.agency }}</span>
                 </div>
-                <div>
-                  <dt>Keyword</dt>
-                  <dd>{{ rankLabel(result.keyword_rank) }}</dd>
-                </div>
-                <div>
-                  <dt>Hybrid</dt>
-                  <dd>#{{ result.hybrid_rank }}</dd>
-                </div>
-              </dl>
+                <blockquote>{{ claim.quote }}</blockquote>
+              </article>
+            }
+          </div>
+        }
 
-              <p>{{ result.passage_text }}</p>
-            </article>
-          }
-        </div>
+        <dl class="timing-grid">
+          <div>
+            <dt>Retrieval</dt>
+            <dd>{{ response.timings_ms.retrieval_ms }} ms</dd>
+          </div>
+          <div>
+            <dt>Generation</dt>
+            <dd>{{ response.timings_ms.generation_ms }} ms</dd>
+          </div>
+          <div>
+            <dt>Validation</dt>
+            <dd>{{ response.timings_ms.validation_ms }} ms</dd>
+          </div>
+          <div>
+            <dt>Total</dt>
+            <dd>{{ response.timings_ms.total_ms }} ms</dd>
+          </div>
+        </dl>
+
+        @if (response.evidence.length) {
+          <section class="evidence-section" aria-label="Evidence excerpts">
+            <h2>Evidence excerpts</h2>
+            @for (chunk of response.evidence; track chunk.chunk_id) {
+              <details class="evidence-details">
+                <summary>
+                  <span>{{ chunk.document_title }}</span>
+                  <span>{{ chunk.agency }} · Page {{ chunk.page_number }}</span>
+                </summary>
+                <p>{{ chunk.passage_text }}</p>
+              </details>
+            }
+          </section>
+        }
       </section>
     }
   `,
   styleUrls: ['./page.scss', './ask.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class AskPage {
+export class AskPage implements OnInit {
+  private readonly documentService = inject(DocumentService);
   private readonly formBuilder = inject(FormBuilder);
-  private readonly searchService = inject(SearchService);
+  private readonly questionService = inject(QuestionService);
 
-  protected readonly searchForm = this.formBuilder.group({
-    query: ['', [Validators.required, Validators.minLength(3)]],
-  });
-  protected readonly results = signal<SearchResult[]>([]);
-  protected readonly isSearching = signal(false);
-  protected readonly hasSearched = signal(false);
+  protected readonly agencyOptions = ['Health Canada', 'FDA', 'EMA'];
+  protected readonly documents = signal<DocumentSummary[]>([]);
+  protected readonly selectedAgencies = signal<string[]>([]);
+  protected readonly selectedDocumentIds = signal<string[]>([]);
+  protected readonly answer = signal<QuestionResponse | null>(null);
+  protected readonly isAsking = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
+  protected readonly questionForm = this.formBuilder.group({
+    question: ['', [Validators.required, Validators.minLength(3)]],
+  });
 
-  protected retrieveEvidence(): void {
-    const query = this.searchForm.controls.query.value?.trim();
-    if (!query || this.searchForm.invalid || this.isSearching()) {
+  ngOnInit(): void {
+    this.documentService
+      .listDocuments()
+      .subscribe({ next: (documents) => this.documents.set(documents), error: () => undefined });
+  }
+
+  protected toggleAgency(agency: string, checked: boolean): void {
+    this.selectedAgencies.set(this.toggled(this.selectedAgencies(), agency, checked));
+  }
+
+  protected toggleDocument(documentId: string, checked: boolean): void {
+    this.selectedDocumentIds.set(this.toggled(this.selectedDocumentIds(), documentId, checked));
+  }
+
+  protected askQuestion(): void {
+    const question = this.questionForm.controls.question.value?.trim();
+    if (!question || this.questionForm.invalid || this.isAsking()) {
       return;
     }
 
-    this.isSearching.set(true);
-    this.hasSearched.set(true);
+    this.isAsking.set(true);
     this.errorMessage.set(null);
+    this.answer.set(null);
 
-    this.searchService
-      .search({
+    this.questionService
+      .ask({
         workspace_id: 'demo',
-        query,
-        agency_filters: [],
-        document_ids: [],
+        question,
+        agency_filters: this.selectedAgencies(),
+        document_ids: this.selectedDocumentIds(),
         limit: 6,
       })
       .subscribe({
         next: (response) => {
-          this.results.set(response.results);
-          this.isSearching.set(false);
+          this.answer.set(response);
+          this.isAsking.set(false);
         },
         error: (error: HttpErrorResponse) => {
-          this.results.set([]);
           this.errorMessage.set(this.readErrorMessage(error));
-          this.isSearching.set(false);
+          this.isAsking.set(false);
         },
       });
   }
 
-  protected rankLabel(rank: number | null): string {
-    return rank ? `#${rank}` : '—';
+  private toggled(values: string[], value: string, checked: boolean): string[] {
+    const nextValues = new Set(values);
+    if (checked) {
+      nextValues.add(value);
+    } else {
+      nextValues.delete(value);
+    }
+    return [...nextValues];
   }
 
   private readErrorMessage(error: HttpErrorResponse): string {
     const detail = error.error?.detail;
-    return typeof detail === 'string' ? detail : 'The evidence search could not run yet.';
+    return typeof detail === 'string' ? detail : 'The local answer workflow could not run yet.';
   }
 }

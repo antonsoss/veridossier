@@ -12,7 +12,7 @@ sys.path.insert(0, str(PROJECT_ROOT / "src"))
 try:
     from sentence_transformers import SentenceTransformer
 except ImportError as exc:
-    raise SystemExit("Install the Day 3 Python dependencies before preparing the model.") from exc
+    raise SystemExit("Install the retrieval dependencies before preparing the model.") from exc
 
 from veridossier.settings import get_settings
 

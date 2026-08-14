@@ -78,7 +78,7 @@ class E5EmbeddingModel:
             from sentence_transformers import SentenceTransformer
         except ImportError as exc:  # pragma: no cover - exercised in a local runtime
             raise RetrievalUnavailableError(
-                "sentence-transformers is not installed. Install the Day 3 Python dependencies first."
+                "sentence-transformers is not installed. Install the retrieval dependencies first."
             ) from exc
 
         should_try_local_first = self._settings.embedding_model_local_files_only or download_if_missing
@@ -208,7 +208,7 @@ class WorkspaceFaissIndex:
         try:
             import numpy as np
         except ImportError as exc:  # pragma: no cover - exercised in a local runtime
-            raise RetrievalUnavailableError("numpy is not installed. Install the Day 3 dependencies first.") from exc
+            raise RetrievalUnavailableError("numpy is not installed. Install the retrieval dependencies first.") from exc
 
         array = np.asarray(values, dtype="float32")
         if array.ndim == 1:
@@ -219,7 +219,7 @@ class WorkspaceFaissIndex:
         try:
             import faiss
         except ImportError as exc:  # pragma: no cover - exercised in a local runtime
-            raise RetrievalUnavailableError("faiss-cpu is not installed. Install the Day 3 dependencies first.") from exc
+            raise RetrievalUnavailableError("faiss-cpu is not installed. Install the retrieval dependencies first.") from exc
         return faiss
 
 
