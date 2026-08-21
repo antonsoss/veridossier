@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from veridossier.api.main import app
 from veridossier.database import MongoDatabase
+from veridossier.domain.comparisons import AgencyComparison, ComparisonResponse
 from veridossier.domain.documents import DocumentDetail, DocumentSummary, PassageResponse
 from veridossier.domain.evidence import EvidenceChunk
 from veridossier.domain.questions import GenerationTimings, QuestionResponse
@@ -277,6 +278,63 @@ def test_answer_question_returns_validated_local_answer(monkeypatch) -> None:
     assert captured["request"].question == "What evidence supports the proposed shelf life?"
     assert response.json()["status"] == "answered"
     assert response.json()["claims"][0]["page_number"] == 1
+
+
+def test_compare_agencies_returns_one_row_per_requested_agency(monkeypatch) -> None:
+    _stub_database(monkeypatch)
+    captured = {}
+
+    class FakeComparisonService:
+        def compare(self, request):
+            captured["request"] = request
+            return ComparisonResponse(
+                question=request.question,
+                agencies=[
+                    AgencyComparison(
+                        agency="Health Canada",
+                        finding="Health Canada evidence supports the finding.",
+                        status="supported",
+                        citations=[
+                            {
+                                "statement": "Health Canada supports the finding.",
+                                "chunk_id": "chunk-health-canada",
+                                "quote": "Health Canada evidence",
+                                "document_title": "Health Canada Guidance",
+                                "agency": "Health Canada",
+                                "page_number": 1,
+                            }
+                        ],
+                        evidence=[],
+                    ),
+                    AgencyComparison(
+                        agency="EMA",
+                        finding=None,
+                        status="insufficient_evidence",
+                        citations=[],
+                        evidence=[],
+                    ),
+                ],
+            )
+
+    with TestClient(app) as client:
+        client.app.state.comparison_service = FakeComparisonService()
+        response = client.post(
+            "/api/comparisons",
+            json={
+                "workspace_id": "demo",
+                "question": "Compare stability-data expectations.",
+                "agencies": ["Health Canada", "EMA"],
+                "document_ids": [],
+                "limit": 6,
+            },
+        )
+
+    assert response.status_code == 200
+    assert captured["request"].agencies == ["Health Canada", "EMA"]
+    assert response.json()["agencies"][0]["status"] == "supported"
+    assert response.json()["agencies"][0]["citations"][0]["page_number"] == 1
+    assert response.json()["agencies"][1]["status"] == "insufficient_evidence"
+    assert response.json()["agencies"][1]["finding"] is None
 
 
 def test_get_evidence_returns_authoritative_chunk(monkeypatch) -> None:

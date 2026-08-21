@@ -75,11 +75,11 @@ import { QuestionResponse, QuestionService } from '../services/question.service'
             Generate supported answer
           }
         </button>
-        <span>Workspace: demo · No streaming this week</span>
+        <span>Workspace: demo · Local runtime</span>
       </div>
 
       @if (errorMessage()) {
-        <p class="notice error">{{ errorMessage() }}</p>
+        <p class="notice error" role="alert">{{ errorMessage() }}</p>
       }
     </form>
 

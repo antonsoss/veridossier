@@ -11,11 +11,13 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from veridossier.database import MongoDatabase
+from veridossier.domain.comparisons import ComparisonRequest, ComparisonResponse
 from veridossier.domain.documents import DocumentDetail, DocumentSummary, DocumentUploadMetadata
 from veridossier.domain.evidence import EvidenceChunk
 from veridossier.domain.questions import QuestionRequest, QuestionResponse
 from veridossier.domain.search import SearchRequest, SearchResponse
 from veridossier.evidence.validation import CitationValidator
+from veridossier.generation.comparisons import ComparisonService
 from veridossier.generation.questions import QuestionAnsweringService
 from veridossier.generation.qwen import GenerationUnavailableError, LocalQwenGenerator
 from veridossier.ingestion.pdf import PdfIngestionError
@@ -52,6 +54,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         citation_validator=CitationValidator(app.state.evidence_store),
         settings=settings,
     )
+    app.state.comparison_service = ComparisonService(app.state.question_answering_service)
     if settings.embedding_model_auto_download:
         app.state.retrieval_service.prepare_embedding_model()
     if settings.generation_model_auto_download:
@@ -191,6 +194,15 @@ def answer_question(question_request: QuestionRequest, request: Request) -> Ques
     """Generate a locally supported answer with validated citations."""
     try:
         return request.app.state.question_answering_service.answer(question_request)
+    except (RetrievalUnavailableError, GenerationUnavailableError) as exc:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
+
+
+@app.post("/api/comparisons", response_model=ComparisonResponse)
+def compare_agencies(comparison_request: ComparisonRequest, request: Request) -> ComparisonResponse:
+    """Compare agency-specific local evidence for one question."""
+    try:
+        return request.app.state.comparison_service.compare(comparison_request)
     except (RetrievalUnavailableError, GenerationUnavailableError) as exc:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
 

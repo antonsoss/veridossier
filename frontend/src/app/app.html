@@ -23,12 +23,18 @@
     <nav class="sidebar-nav" aria-label="Primary navigation">
       <a mat-button routerLink="/library" routerLinkActive="active">Library</a>
       <a mat-button routerLink="/ask" routerLinkActive="active">Ask</a>
+      <a mat-button routerLink="/compare" routerLinkActive="active">Compare</a>
       <a class="about-link" mat-button routerLink="/about" routerLinkActive="active">About</a>
     </nav>
 
     <div class="sidebar-spacer"></div>
 
-    <div class="system-status" [class.connected]="systemStatus()?.mongodb === 'connected'">
+    <div
+      class="system-status"
+      [class.connected]="systemStatus()?.mongodb === 'connected'"
+      role="status"
+      aria-live="polite"
+    >
       <span class="status-dot" aria-hidden="true"></span>
       @if (systemStatus(); as status) {
         <span>MongoDB {{ status.mongodb }}</span>
@@ -40,6 +46,7 @@
     </div>
 
     <p class="sidebar-tagline">Regulatory intelligence that never leaves your environment.</p>
+    <p class="privacy-statement">No external AI requests during the intended local runtime.</p>
     <span class="zero-egress as-tag">Zero egress</span>
   </aside>
 

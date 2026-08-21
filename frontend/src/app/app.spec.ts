@@ -37,8 +37,10 @@ describe('App', () => {
     expect(page.textContent).toContain('VeriDossier');
     expect(page.textContent).toContain('Library');
     expect(page.textContent).toContain('Ask');
+    expect(page.textContent).toContain('Compare');
     expect(page.textContent).toContain('About');
     expect(page.textContent).toContain('MongoDB connected');
+    expect(page.textContent).toContain('No external AI requests');
     expect(page.querySelector<HTMLImageElement>('.as-logo-light')?.getAttribute('src')).toBe(
       '/brand/logo/as-shell-compact-light.svg',
     );

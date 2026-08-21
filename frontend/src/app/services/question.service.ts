@@ -25,6 +25,7 @@ export interface EvidenceChunk {
 export interface ValidatedClaim {
   statement: string;
   chunk_id: string;
+  quote_id?: string | null;
   quote: string;
   document_title: string;
   agency: string;

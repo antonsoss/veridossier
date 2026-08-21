@@ -102,11 +102,18 @@
   background: var(--as-primary);
 }
 
-.sidebar-tagline {
+.sidebar-tagline,
+.privacy-statement {
   margin: 0;
   color: var(--as-text-muted);
   font-size: 0.8rem;
   line-height: 1.5;
+}
+
+.privacy-statement {
+  border-left: 3px solid var(--as-primary);
+  padding-left: var(--as-space-3);
+  font-size: 0.75rem;
 }
 
 main {
@@ -156,6 +163,7 @@ main {
 
   .sidebar-spacer,
   .sidebar-tagline,
+  .privacy-statement,
   .zero-egress {
     display: none;
   }

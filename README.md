@@ -16,7 +16,7 @@ VeriDossier is a local-first regulatory evidence assistant for life-sciences tea
 | Component | Capabilities demonstrated |
 | --- | --- |
 | FastAPI service | Typed APIs, configuration, health checks, local AI orchestration |
-| Angular app | Library, Ask, About views with typed API services and branded UI |
+| Angular app | Library, Ask, Compare, About views with typed API services and branded UI |
 | PDF ingestion | Validation, SHA-256 hashing, metadata capture, page-aware passages |
 | Hybrid retrieval | MongoDB keyword search, E5 embeddings, FAISS, reciprocal-rank fusion |
 | Local generation | Qwen3-4B GGUF through llama.cpp with structured claims |
@@ -30,6 +30,7 @@ VeriDossier is a local-first regulatory evidence assistant for life-sciences tea
 | MongoDB document and passage storage | Working |
 | Hybrid retrieval endpoint | Working |
 | Ask page with local answer workflow | Working |
+| Cross-agency comparison view | Working |
 | Citation validation and safe fallback | Working |
 | External AI calls during intended runtime | 0 |
 
@@ -46,7 +47,7 @@ The key result is evidence discipline: VeriDossier does not treat generated text
 | Hybrid ranking | Ranked local evidence packet |
 | Qwen + llama.cpp | Local structured answer attempt |
 | Citation validator | Supported claims or abstention |
-| Angular UI | Library, Ask, About presentation |
+| Angular UI | Library, Ask, Compare, About presentation |
 
 ## Repository structure
 
@@ -162,7 +163,7 @@ docker compose up -d mongodb
 2. Start MongoDB, FastAPI, and Angular.
 3. Upload PDFs in Library.
 4. Ask a question in Ask.
-5. Review the answer, citation chips, exact quote, document, page, and timings.
+5. Review answers, citation chips, exact quotes, documents, pages, and timings.
 
 Run the retrieval benchmark:
 
@@ -172,11 +173,12 @@ Run the retrieval benchmark:
 
 ## Run the VeriDossier application
 
-The application has three views:
+The application has four views:
 
 1. **Library** — upload, inspect, and delete local PDFs.
 2. **Ask** — retrieve evidence and generate a locally validated answer.
-3. **About** — project context and author link.
+3. **Compare** — inspect agency-specific evidence in one structured table.
+4. **About** — project context and author link.
 
 ### Interface design system
 
@@ -213,6 +215,7 @@ VeriDossier is currently optimized for a local zero-egress demo. A production ve
 | `DELETE` | `/api/documents/{id}` | Delete document |
 | `POST` | `/api/search` | Retrieve evidence |
 | `POST` | `/api/questions` | Generate validated answer |
+| `POST` | `/api/comparisons` | Compare agency-specific evidence |
 | `GET` | `/api/evidence/{chunk_id}` | Read evidence chunk |
 
 ## Reproducible evidence contract

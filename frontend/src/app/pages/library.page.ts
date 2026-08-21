@@ -106,11 +106,11 @@ import { DocumentService, DocumentSummary } from '../services/document.service';
         }
 
         @if (duplicateWarning()) {
-          <p class="notice warning">{{ duplicateWarning() }}</p>
+          <p class="notice warning" role="alert">{{ duplicateWarning() }}</p>
         }
 
         @if (errorMessage()) {
-          <p class="notice error">{{ errorMessage() }}</p>
+          <p class="notice error" role="alert">{{ errorMessage() }}</p>
         }
 
         <div class="upload-actions">
@@ -133,7 +133,7 @@ import { DocumentService, DocumentSummary } from '../services/document.service';
         </div>
 
         @if (isLoading()) {
-          <p class="muted">Loading documents...</p>
+          <p class="muted" role="status" aria-live="polite">Loading documents...</p>
         } @else if (!documents().length) {
           <div class="empty-state">
             <span class="empty-mark" aria-hidden="true">0</span>
