@@ -8,6 +8,22 @@ export interface SystemStatus {
   vector_index: 'ready' | 'not_initialized';
   local_model: 'loaded' | 'not_loaded';
   zero_egress: boolean;
+  privacy_status: 'verified' | 'attention_needed';
+  loopback_only: boolean;
+  mongodb_loopback: boolean;
+  runtime_downloads_disabled: boolean;
+  query_retention: 'disabled' | 'enabled';
+  assets_local: boolean;
+  allowed_runtime_connections: string[];
+  embedding_model: string;
+  generation_model: string;
+  llama_command_available: boolean;
+  model_checksums_recorded: boolean;
+  model_checksums: {
+    embedding: string | null;
+    generation: string | null;
+  };
+  document_hashes_recorded: boolean;
 }
 
 @Injectable({ providedIn: 'root' })

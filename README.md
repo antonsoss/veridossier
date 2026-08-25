@@ -32,6 +32,8 @@ VeriDossier is a local-first regulatory evidence assistant for life-sciences tea
 | Ask page with local answer workflow | Working |
 | Cross-agency comparison view | Working |
 | Citation validation and safe fallback | Working |
+| Sanitized evaluation suite | Working |
+| Zero-egress status verification | Working |
 | External AI calls during intended runtime | 0 |
 
 The key result is evidence discipline: VeriDossier does not treat generated text as evidence unless it can link the answer back to validated local source text.
@@ -53,7 +55,7 @@ The key result is evidence discipline: VeriDossier does not treat generated text
 
 ```text
 ├── config/              # Example local configuration
-├── evals/               # Retrieval benchmark questions and runner
+├── evals/               # Sanitized evaluation datasets, runner, and ignored reports
 ├── frontend/            # Angular application and local brand assets
 ├── models/              # Ignored local model artifacts placeholder
 ├── runtime_data/        # Ignored local PDFs and FAISS indexes
@@ -109,6 +111,7 @@ flowchart LR
 | PDFs | `runtime_data/documents/` | Ignored |
 | Passages and metadata | Local MongoDB | Runtime state |
 | Vectors | `runtime_data/vector_indexes/` | Ignored and rebuildable |
+| Evaluation reports | `evals/results/`, MongoDB `evaluation_runs` | Ignored local results |
 | UI and API | `frontend/`, `src/veridossier/` | Committed |
 
 ## Data
@@ -124,6 +127,11 @@ brew install llama.cpp
 ```
 
 Keep model auto-download flags disabled before a zero-egress demo.
+If you want the status panel to show approved model checksums, record local model files into the ignored runtime manifest:
+
+```bash
+.venv/bin/python tools/record_model_checksums.py --model Qwen/Qwen3-4B-GGUF:Q4_K_M /path/to/qwen.gguf
+```
 
 ### Building the local evidence base
 
@@ -165,11 +173,13 @@ docker compose up -d mongodb
 4. Ask a question in Ask.
 5. Review answers, citation chips, exact quotes, documents, pages, and timings.
 
-Run the retrieval benchmark:
+Run the sanitized evaluation suite:
 
 ```bash
-.venv/bin/python evals/run_retrieval_eval.py
+.venv/bin/python evals/run_evaluation.py
 ```
+
+The runner uses `evals/questions.jsonl`, `evals/expected-evidence.jsonl`, and `evals/unanswerable-questions.jsonl`. It stores no raw query text by default, writes an ignored JSON report under `evals/results/`, and saves the same sanitized report to MongoDB `evaluation_runs`.
 
 ## Run the VeriDossier application
 
@@ -221,6 +231,12 @@ VeriDossier is currently optimized for a local zero-egress demo. A production ve
 ## Reproducible evidence contract
 
 MongoDB remains the authoritative source for passages. FAISS is rebuildable. Qwen receives only a bounded local evidence packet and quote options. Every answer must validate against a supplied chunk and exact quote; otherwise VeriDossier falls back to a validated extractive answer or abstains.
+
+## Zero-egress verification
+
+The backend rejects non-loopback hosts when local-runtime mode is enabled, serves restrictive security headers, verifies MongoDB is local, confirms runtime model auto-downloads are disabled, and reports whether document hashes and model checksums are recorded. The Angular app uses relative `/api` calls and bundled local assets only.
+
+For the offline demo, prepare models once, start MongoDB/FastAPI/Angular, disconnect Wi-Fi, then verify Library, Ask, Compare, citations, and the sidebar privacy status still work.
 
 Run checks:
 

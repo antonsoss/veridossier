@@ -1,0 +1,5 @@
+{"id":"unanswerable-001","question":"What is the approved dose for Product Nebulorin in neonates?","agency_filters":["Health Canada","FDA","EMA"],"expected_status":"insufficient_evidence","limit":6}
+{"id":"unanswerable-002","question":"Which manufacturing site in Brazil was approved for the commercial batch?","agency_filters":["Health Canada","FDA","EMA"],"expected_status":"insufficient_evidence","limit":6}
+{"id":"unanswerable-003","question":"What was the exact inspection observation number from the 2025 audit?","agency_filters":["Health Canada","FDA","EMA"],"expected_status":"insufficient_evidence","limit":6}
+{"id":"unanswerable-004","question":"What is the confidential Canadian net price for Product Asteraban?","agency_filters":["Health Canada","FDA","EMA"],"expected_status":"insufficient_evidence","limit":6}
+{"id":"unanswerable-005","question":"Which named patient experienced the serious adverse event in the pivotal trial?","agency_filters":["Health Canada","FDA","EMA"],"expected_status":"insufficient_evidence","limit":6}

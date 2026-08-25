@@ -78,6 +78,32 @@ def test_question_answering_still_abstains_when_fallback_quote_cannot_validate()
     assert response.status == "insufficient_evidence"
 
 
+def test_question_answering_abstains_when_fallback_quote_does_not_match_question() -> None:
+    service = QuestionAnsweringService(
+        retrieval_service=FakeRetrievalService(results=[_search_result()]),
+        generator=FakeGenerator(
+            answer=GeneratedAnswer(
+                answer="The approved dose is supported.",
+                claims=[
+                    GeneratedClaim(
+                        statement="The approved dose is supported.",
+                        chunk_id="chunk-001",
+                        quote="unsupported paraphrase",
+                    )
+                ],
+            )
+        ),
+        citation_validator=FakeCitationValidator(should_fail=True),
+        settings=Settings(),
+    )
+
+    response = service.answer(
+        QuestionRequest(workspace_id="demo", question="What is the approved dose for Nebulorin?")
+    )
+
+    assert response.status == "insufficient_evidence"
+
+
 def test_question_answering_falls_back_when_model_returns_empty_answer() -> None:
     service = QuestionAnsweringService(
         retrieval_service=FakeRetrievalService(results=[_search_result()]),

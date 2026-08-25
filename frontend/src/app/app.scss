@@ -116,6 +116,31 @@
   font-size: 0.75rem;
 }
 
+.privacy-card {
+  display: grid;
+  gap: var(--as-space-1);
+  border: 1px solid var(--as-warning);
+  border-radius: var(--as-radius);
+  padding: var(--as-space-3);
+  color: var(--as-text-muted);
+  font-size: 0.68rem;
+  line-height: 1.45;
+}
+
+.privacy-card.verified {
+  border-color: color-mix(in srgb, var(--as-primary) 65%, var(--as-border));
+  background: color-mix(in srgb, var(--as-primary) 8%, transparent);
+}
+
+.privacy-label {
+  color: var(--as-text);
+  font-family: var(--as-font-mono);
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
 main {
   box-sizing: border-box;
   width: 100%;
@@ -164,6 +189,7 @@ main {
   .sidebar-spacer,
   .sidebar-tagline,
   .privacy-statement,
+  .privacy-card,
   .zero-egress {
     display: none;
   }

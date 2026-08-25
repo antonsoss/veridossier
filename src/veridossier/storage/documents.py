@@ -57,6 +57,7 @@ class DocumentStore:
         documents = self._db.documents
         chunks = self._db.chunks
         audit_events = self._db.audit_events
+        evaluation_runs = self._db.evaluation_runs
 
         documents.create_index(
             [("workspace_id", ASCENDING), ("sha256_hash", ASCENDING)],
@@ -106,6 +107,10 @@ class DocumentStore:
         audit_events.create_index(
             [("workspace_id", ASCENDING), ("created_at", DESCENDING)],
             name="audit_workspace_time",
+        )
+        evaluation_runs.create_index(
+            [("workspace_id", ASCENDING), ("created_at", DESCENDING)],
+            name="evaluation_workspace_time",
         )
 
     def create_document(

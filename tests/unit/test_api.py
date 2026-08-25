@@ -49,13 +49,28 @@ def test_health_reports_connected_components(monkeypatch) -> None:
         response = client.get("/api/health")
 
     assert response.status_code == 200
-    assert response.json() == {
-        "status": "healthy",
-        "mongodb": "connected",
-        "vector_index": "not_initialized",
-        "local_model": "not_loaded",
-        "zero_egress": True,
-    }
+    body = response.json()
+    assert body["status"] == "healthy"
+    assert body["mongodb"] == "connected"
+    assert body["vector_index"] == "not_initialized"
+    assert body["local_model"] == "not_loaded"
+    assert body["zero_egress"] is True
+    assert body["loopback_only"] is True
+    assert body["runtime_downloads_disabled"] is True
+    assert body["query_retention"] == "disabled"
+    assert body["embedding_model"] == "intfloat/multilingual-e5-small"
+    assert body["generation_model"] == "Qwen/Qwen3-4B-GGUF:Q4_K_M"
+    assert "Content-Security-Policy" in response.headers
+
+
+def test_local_runtime_rejects_non_loopback_hosts(monkeypatch) -> None:
+    _stub_database(monkeypatch, status="connected")
+
+    with TestClient(app) as client:
+        response = client.get("/api/health", headers={"host": "example.com"})
+
+    assert response.status_code == 403
+    assert "loopback" in response.json()["detail"]
 
 
 def test_system_status_reports_a_disconnected_database(monkeypatch) -> None:

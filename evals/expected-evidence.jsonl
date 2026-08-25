@@ -1,0 +1,23 @@
+{"question_id":"answerable-001","agency":"Health Canada","document_title":"Stability Guidance for Biologic Products","page_number":1,"expected_status":"supported"}
+{"question_id":"answerable-002","agency":"Health Canada","document_title":"Stability Guidance for Biologic Products","page_number":2,"expected_status":"supported"}
+{"question_id":"answerable-003","agency":"Health Canada","document_title":"Stability Guidance for Biologic Products","page_number":3,"expected_status":"supported"}
+{"question_id":"answerable-004","agency":"FDA","document_title":"Labeling Safety Update","page_number":1,"expected_status":"supported"}
+{"question_id":"answerable-005","agency":"FDA","document_title":"Labeling Safety Update","page_number":2,"expected_status":"supported"}
+{"question_id":"answerable-006","agency":"FDA","document_title":"Labeling Safety Update","page_number":3,"expected_status":"supported"}
+{"question_id":"answerable-007","agency":"EMA","document_title":"Quality Variation Note","page_number":1,"expected_status":"supported"}
+{"question_id":"answerable-008","agency":"EMA","document_title":"Quality Variation Note","page_number":2,"expected_status":"supported"}
+{"question_id":"answerable-009","agency":"EMA","document_title":"Quality Variation Note","page_number":3,"expected_status":"supported"}
+{"question_id":"answerable-010","agency":"Health Canada","document_title":"Clinical Evidence Summary","page_number":1,"expected_status":"supported"}
+{"question_id":"answerable-011","agency":"Health Canada","document_title":"Clinical Evidence Summary","page_number":2,"expected_status":"supported"}
+{"question_id":"answerable-012","agency":"Health Canada","document_title":"Clinical Evidence Summary","page_number":3,"expected_status":"supported"}
+{"question_id":"answerable-013","agency":"EMA","document_title":"Pharmacovigilance Process Note","page_number":1,"expected_status":"supported"}
+{"question_id":"answerable-014","agency":"EMA","document_title":"Pharmacovigilance Process Note","page_number":2,"expected_status":"supported"}
+{"question_id":"answerable-015","agency":"EMA","document_title":"Pharmacovigilance Process Note","page_number":3,"expected_status":"supported"}
+{"question_id":"comparison-001","agency":"Health Canada","document_title":"Stability Guidance for Biologic Products","page_number":1,"expected_status":"supported"}
+{"question_id":"comparison-001","agency":"FDA","expected_status":"insufficient_evidence"}
+{"question_id":"comparison-001","agency":"EMA","expected_status":"insufficient_evidence"}
+{"question_id":"comparison-002","agency":"FDA","document_title":"Labeling Safety Update","page_number":3,"expected_status":"supported"}
+{"question_id":"comparison-002","agency":"EMA","document_title":"Pharmacovigilance Process Note","page_number":1,"expected_status":"supported"}
+{"question_id":"comparison-003","agency":"EMA","document_title":"Quality Variation Note","page_number":3,"expected_status":"supported"}
+{"question_id":"comparison-004","agency":"FDA","document_title":"Labeling Safety Update","page_number":2,"expected_status":"supported"}
+{"question_id":"comparison-005","agency":"Health Canada","document_title":"Clinical Evidence Summary","page_number":1,"expected_status":"supported"}

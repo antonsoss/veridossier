@@ -8,6 +8,7 @@ from typing import Annotated, Literal
 from fastapi import FastAPI, HTTPException, Query, Request, Response, status
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from veridossier.database import MongoDatabase
@@ -22,6 +23,13 @@ from veridossier.generation.questions import QuestionAnsweringService
 from veridossier.generation.qwen import GenerationUnavailableError, LocalQwenGenerator
 from veridossier.ingestion.pdf import PdfIngestionError
 from veridossier.retrieval.service import HybridRetrievalService, RetrievalUnavailableError
+from veridossier.security.zero_egress import (
+    build_zero_egress_status,
+    install_loopback_socket_guard,
+    is_loopback_request,
+    runtime_downloads_disabled,
+    security_headers,
+)
 from veridossier.settings import get_settings
 from veridossier.storage.evidence import EvidenceNotFoundError, EvidenceStore
 from veridossier.storage.documents import DocumentNotFoundError, DocumentStore, DuplicateDocumentError
@@ -35,12 +43,27 @@ class SystemStatus(BaseModel):
     vector_index: Literal["ready", "not_initialized"] = "not_initialized"
     local_model: Literal["loaded", "not_loaded"] = "not_loaded"
     zero_egress: bool
+    privacy_status: Literal["verified", "attention_needed"]
+    loopback_only: bool
+    mongodb_loopback: bool
+    runtime_downloads_disabled: bool
+    query_retention: Literal["disabled", "enabled"]
+    assets_local: bool
+    allowed_runtime_connections: list[str]
+    embedding_model: str
+    generation_model: str
+    llama_command_available: bool
+    model_checksums_recorded: bool
+    model_checksums: dict[str, str | None]
+    document_hashes_recorded: bool
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Open and close the single MongoDB client used by the API."""
     settings = get_settings()
+    if settings.zero_egress and settings.enforce_loopback_only and runtime_downloads_disabled(settings):
+        install_loopback_socket_guard()
     database = MongoDatabase(settings)
     database.connect()
     app.state.database = database
@@ -68,17 +91,65 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(title="VeriDossier API", version="0.1.0", lifespan=lifespan)
 
 
+@app.middleware("http")
+async def enforce_local_runtime(request: Request, call_next):
+    """Allow only loopback requests and attach browser security headers."""
+    settings = get_settings()
+    headers = security_headers()
+    if settings.enforce_loopback_only and not is_loopback_request(request):
+        return JSONResponse(
+            status_code=status.HTTP_403_FORBIDDEN,
+            content={"detail": "VeriDossier only accepts loopback requests in local-runtime mode."},
+            headers=headers,
+        )
+
+    response = await call_next(request)
+    for header, value in headers.items():
+        if header not in response.headers:
+            response.headers[header] = value
+    return response
+
+
 def build_status(request: Request) -> SystemStatus:
     """Build the current system status without duplicating endpoint logic."""
+    settings = get_settings()
     mongodb_status = request.app.state.database.status()
     retrieval_service = request.app.state.retrieval_service
+    document_hashes_recorded = _document_hashes_are_recorded(
+        request=request,
+        workspace_id=settings.default_workspace_id,
+    )
     return SystemStatus(
         status="healthy" if mongodb_status == "connected" else "degraded",
         mongodb=mongodb_status,
         vector_index="ready" if retrieval_service.has_vector_index else "not_initialized",
         local_model="loaded" if retrieval_service.is_model_loaded else "not_loaded",
-        zero_egress=get_settings().zero_egress,
+        zero_egress=settings.zero_egress,
+        **build_zero_egress_status(
+            settings=settings,
+            mongodb_status=mongodb_status,
+            document_hashes_recorded=document_hashes_recorded,
+        ),
     )
+
+
+def _document_hashes_are_recorded(*, request: Request, workspace_id: str) -> bool:
+    """Confirm every stored document for the workspace has a SHA-256 hash."""
+    try:
+        documents = request.app.state.database.database.documents
+        missing_hash_count = documents.count_documents(
+            {
+                "workspace_id": workspace_id,
+                "$or": [
+                    {"sha256_hash": {"$exists": False}},
+                    {"sha256_hash": None},
+                    {"sha256_hash": ""},
+                ],
+            }
+        )
+    except Exception:
+        return False
+    return missing_hash_count == 0
 
 
 @app.get("/api/health", response_model=SystemStatus)
@@ -221,3 +292,8 @@ def get_evidence(
         )
     except EvidenceNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+
+frontend_dist_dir = get_settings().frontend_dist_dir
+if frontend_dist_dir.exists():
+    app.mount("/", StaticFiles(directory=str(frontend_dist_dir), html=True), name="frontend")

@@ -47,6 +47,23 @@
 
     <p class="sidebar-tagline">Regulatory intelligence that never leaves your environment.</p>
     <p class="privacy-statement">No external AI requests during the intended local runtime.</p>
+    @if (systemStatus(); as status) {
+      <section
+        class="privacy-card"
+        [class.verified]="status.privacy_status === 'verified'"
+        aria-label="Backend privacy verification"
+      >
+        <span class="privacy-label">
+          Privacy {{ status.privacy_status === 'verified' ? 'verified' : 'needs attention' }}
+        </span>
+        <span>Loopback only · Query retention {{ status.query_retention }}</span>
+        <span>E5: {{ status.embedding_model }}</span>
+        <span>Qwen: {{ status.generation_model }}</span>
+        <span>
+          Checksums {{ status.model_checksums_recorded ? 'recorded' : 'not recorded yet' }}
+        </span>
+      </section>
+    }
     <span class="zero-egress as-tag">Zero egress</span>
   </aside>
 

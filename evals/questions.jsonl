@@ -1,0 +1,20 @@
+{"id":"answerable-001","kind":"answerable","question":"What evidence supports the proposed shelf life for the biologic product?","agency":"Health Canada","limit":6}
+{"id":"answerable-002","kind":"answerable","question":"How should accelerated studies be used for temperature excursions?","agency":"Health Canada","limit":6}
+{"id":"answerable-003","kind":"answerable","question":"What label details should identify storage and expiry conditions?","agency":"Health Canada","limit":6}
+{"id":"answerable-004","kind":"answerable","question":"What should Product Asteraban safety updates describe?","agency":"FDA","limit":6}
+{"id":"answerable-005","kind":"answerable","question":"How should patient-facing materials align with the approved label?","agency":"FDA","limit":6}
+{"id":"answerable-006","kind":"answerable","question":"What traceability is expected for post-market signal reviews?","agency":"FDA","limit":6}
+{"id":"answerable-007","kind":"answerable","question":"What supporting data should a Type II quality variation include?","agency":"EMA","limit":6}
+{"id":"answerable-008","kind":"answerable","question":"What comparability evidence is expected for manufacturing process changes?","agency":"EMA","limit":6}
+{"id":"answerable-009","kind":"answerable","question":"How should risk controls be proportionate to product complexity?","agency":"EMA","limit":6}
+{"id":"answerable-010","kind":"answerable","question":"What should CTA section 5.1 say about population selection and endpoints?","agency":"Health Canada","limit":6}
+{"id":"answerable-011","kind":"answerable","question":"Where should missing data assumptions be documented?","agency":"Health Canada","limit":6}
+{"id":"answerable-012","kind":"answerable","question":"How should benefit-risk conclusions connect to submitted evidence tables?","agency":"Health Canada","limit":6}
+{"id":"answerable-013","kind":"answerable","question":"What should GVP Module IX signal validation document?","agency":"EMA","limit":6}
+{"id":"answerable-014","kind":"answerable","question":"What should periodic safety update reports summarize?","agency":"EMA","limit":6}
+{"id":"answerable-015","kind":"answerable","question":"What ownership and evidence should corrective actions include?","agency":"EMA","limit":6}
+{"id":"comparison-001","kind":"comparison","question":"Compare stability-data expectations across available agencies.","agencies":["Health Canada","FDA","EMA"],"limit":6}
+{"id":"comparison-002","kind":"comparison","question":"Compare evidence traceability expectations across available agencies.","agencies":["Health Canada","FDA","EMA"],"limit":6}
+{"id":"comparison-003","kind":"comparison","question":"Compare risk-control expectations for quality and safety changes.","agencies":["Health Canada","FDA","EMA"],"limit":6}
+{"id":"comparison-004","kind":"comparison","question":"Compare labeling and patient-facing communication expectations.","agencies":["Health Canada","FDA","EMA"],"limit":6}
+{"id":"comparison-005","kind":"comparison","question":"Compare clinical evidence documentation expectations.","agencies":["Health Canada","FDA","EMA"],"limit":6}

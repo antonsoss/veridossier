@@ -312,6 +312,9 @@ class QuestionAnsweringService:
             return None
 
         quote_option = quote_options[0]
+        if not self._quote_supports_question(question, quote_option.quote):
+            return None
+
         try:
             validated_claims = self._citation_validator.validate(
                 claims=[
@@ -344,6 +347,25 @@ class QuestionAnsweringService:
     def _extractive_claim_statement(self, question: str) -> str:
         """Create a neutral claim statement for deterministic fallback answers."""
         return f"The retrieved evidence directly supports the question: {question}"
+
+    def _quote_supports_question(self, question: str, quote: str) -> bool:
+        """Require simple term overlap before falling back to a retrieved quote."""
+        question_terms = self._stemmed_terms(question)
+        quote_terms = self._stemmed_terms(quote)
+        required_overlap = 1 if len(question_terms) <= 2 else 2
+        return len(question_terms & quote_terms) >= required_overlap
+
+    def _stemmed_terms(self, text: str) -> set[str]:
+        """Return lightweight stems for local fallback gating without extra dependencies."""
+        stems: set[str] = set()
+        for term in self._important_terms(text):
+            stem = term
+            for suffix in ("ing", "ed", "es", "s"):
+                if len(stem) > len(suffix) + 3 and stem.endswith(suffix):
+                    stem = stem[: -len(suffix)]
+                    break
+            stems.add(stem)
+        return stems
 
     def _insufficient_response(
         self,
