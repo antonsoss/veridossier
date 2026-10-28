@@ -13,6 +13,8 @@ describe('DocumentService', () => {
     title: 'Demo Guidance',
     agency: 'Health Canada',
     language: 'en',
+    language_detection_method: 'local_stopword_frequency_v1',
+    language_detection_confidence: 0.98,
     version_date: '2026-01-15',
     original_source_url: 'https://example.test/demo.pdf',
     local_file_path: 'runtime_data/documents/demo/hash.pdf',
@@ -50,7 +52,6 @@ describe('DocumentService', () => {
     service
       .uploadDocument(file, {
         agency: 'Health Canada',
-        language: 'en',
         versionDate: '2026-01-15',
         sourceUrl: 'https://example.test/demo.pdf',
       })
@@ -65,7 +66,7 @@ describe('DocumentService', () => {
         candidate.url === '/api/documents' &&
         candidate.params.get('filename') === 'demo.pdf' &&
         candidate.params.get('agency') === 'Health Canada' &&
-        candidate.params.get('language') === 'en' &&
+        !candidate.params.has('language') &&
         candidate.params.get('version_date') === '2026-01-15' &&
         candidate.params.get('source_url') === 'https://example.test/demo.pdf',
     );

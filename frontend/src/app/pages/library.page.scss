@@ -64,29 +64,20 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.option-field {
-  display: grid;
-  gap: var(--as-space-2);
-  margin: 0;
-  border: 0;
-  padding: 0;
-}
-
-.option-field legend {
-  color: var(--as-text-muted);
-  font-size: 0.75rem;
-}
-
-.radio-options {
+.metadata-card {
   display: grid;
   min-height: 6rem;
   align-content: center;
   gap: var(--as-space-2);
-  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
   border: 1px solid var(--as-border);
   border-radius: var(--as-radius);
-  padding: var(--as-space-2);
+  padding: var(--as-space-4);
   background: var(--as-surface);
+}
+
+.metadata-card strong {
+  color: var(--as-text);
+  font-weight: 500;
 }
 
 .date-field,

@@ -173,7 +173,6 @@ async def create_document(
     request: Request,
     filename: Annotated[str, Query(min_length=1, max_length=255)],
     agency: Annotated[str, Query(min_length=1, max_length=120)],
-    language: Annotated[str, Query(min_length=2, max_length=16)] = "en",
     version_date: Annotated[date | None, Query()] = None,
     source_url: Annotated[str | None, Query(max_length=2048)] = None,
     workspace_id: Annotated[str | None, Query(min_length=1, max_length=120)] = None,
@@ -181,7 +180,6 @@ async def create_document(
     """Upload one PDF and store its page-aware passages."""
     metadata = DocumentUploadMetadata(
         agency=agency,
-        language=language,
         version_date=version_date,
         original_source_url=source_url,
         workspace_id=workspace_id or get_settings().default_workspace_id,

@@ -32,6 +32,9 @@ models/*
 runtime_data/*
 !runtime_data/.gitkeep
 
+# Local Health Canada corpus PDFs (tracked through corpus/manifest.csv only)
+corpus/health-canada-monographs/*.pdf
+
 # Evaluation outputs
 evals/results/*
 !evals/results/.gitkeep

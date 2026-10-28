@@ -135,7 +135,7 @@ If you want the status panel to show approved model checksums, record local mode
 
 ### Building the local evidence base
 
-Start MongoDB, run the app, and upload PDFs from Library. Ingestion stores metadata and page-aware passages in MongoDB. Passages are capped at about 900 characters and never cross page boundaries.
+Start MongoDB, run the app, and upload PDFs from Library. Ingestion detects English or French locally from the extracted text, stores the detection method and confidence, and then saves page-aware passages in MongoDB. Passages are capped at about 900 characters and never cross page boundaries. Textless, scanned, or ambiguous-language PDFs are rejected instead of silently defaulting to English.
 
 ## Setup
 

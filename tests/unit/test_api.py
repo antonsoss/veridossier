@@ -102,7 +102,6 @@ def test_create_document_passes_pdf_bytes_and_metadata_to_store(monkeypatch) -> 
             params={
                 "filename": "demo-guidance.pdf",
                 "agency": "Health Canada",
-                "language": "en",
                 "version_date": "2026-01-15",
                 "source_url": "https://example.test/demo.pdf",
             },
@@ -115,6 +114,7 @@ def test_create_document_passes_pdf_bytes_and_metadata_to_store(monkeypatch) -> 
     assert captured["file_name"] == "demo-guidance.pdf"
     assert captured["pdf_bytes"] == b"%PDF-1.7 demo"
     assert captured["metadata"].agency == "Health Canada"
+    assert not hasattr(captured["metadata"], "language")
     assert captured["metadata"].version_date == date(2026, 1, 15)
     assert captured["metadata"].workspace_id == "demo"
 

@@ -1,12 +1,11 @@
 import { HttpErrorResponse, HttpEventType } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { MatRadioModule } from '@angular/material/radio';
 import { DocumentService, DocumentSummary } from '../services/document.service';
 
 @Component({
@@ -16,7 +15,6 @@ import { DocumentService, DocumentSummary } from '../services/document.service';
     MatDatepickerModule,
     MatFormFieldModule,
     MatInputModule,
-    MatRadioModule,
     ReactiveFormsModule,
   ],
   providers: [provideNativeDateAdapter()],
@@ -62,23 +60,17 @@ import { DocumentService, DocumentSummary } from '../services/document.service';
         </label>
 
         <div class="metadata-grid">
-          <fieldset class="option-field">
-            <legend>Agency</legend>
-            <mat-radio-group class="radio-options" formControlName="agency" aria-label="Agency">
-              @for (agency of agencyOptions; track agency) {
-                <mat-radio-button [value]="agency">{{ agency }}</mat-radio-button>
-              }
-            </mat-radio-group>
-          </fieldset>
+          <div class="metadata-card" aria-label="Agency: Health Canada">
+            <span class="upload-detail">Agency</span>
+            <strong>Health Canada</strong>
+            <span class="upload-detail">Fixed for this study.</span>
+          </div>
 
-          <fieldset class="option-field">
-            <legend>Language</legend>
-            <mat-radio-group class="radio-options" formControlName="language" aria-label="Language">
-              @for (language of languageOptions; track language.value) {
-                <mat-radio-button [value]="language.value">{{ language.label }}</mat-radio-button>
-              }
-            </mat-radio-group>
-          </fieldset>
+          <div class="metadata-card" aria-label="Automatic language detection">
+            <span class="upload-detail">Language</span>
+            <strong>Detected automatically</strong>
+            <span class="upload-detail">English or French, processed locally after upload.</span>
+          </div>
 
           <mat-form-field class="date-field" appearance="outline" subscriptSizing="dynamic">
             <mat-label>Version date</mat-label>
@@ -155,7 +147,7 @@ import { DocumentService, DocumentSummary } from '../services/document.service';
                     </span>
                   </div>
                   <p>
-                    {{ document.agency }} · {{ languageLabel(document.language) }} ·
+                    {{ document.agency }} · {{ documentLanguageLabel(document) }} ·
                     {{ document.version_date || 'No version date' }}
                   </p>
                   <dl>
@@ -192,14 +184,7 @@ export class LibraryPage implements OnInit {
   private readonly documentService = inject(DocumentService);
   private readonly formBuilder = inject(FormBuilder);
 
-  protected readonly agencyOptions = ['Health Canada', 'FDA', 'EMA', 'Other'];
-  protected readonly languageOptions = [
-    { value: 'en', label: 'English' },
-    { value: 'fr', label: 'French' },
-  ];
   protected readonly uploadForm = this.formBuilder.group({
-    agency: ['Health Canada', Validators.required],
-    language: ['en', Validators.required],
     versionDate: [null as Date | null],
     sourceUrl: [''],
   });
@@ -249,8 +234,7 @@ export class LibraryPage implements OnInit {
 
     this.documentService
       .uploadDocument(file, {
-        agency: formValue.agency || 'Health Canada',
-        language: formValue.language || 'en',
+        agency: 'Health Canada',
         versionDate: this.formatDateForApi(formValue.versionDate),
         sourceUrl: formValue.sourceUrl || null,
       })
@@ -301,7 +285,16 @@ export class LibraryPage implements OnInit {
   }
 
   protected languageLabel(value: string): string {
-    return this.languageOptions.find((language) => language.value === value)?.label ?? value;
+    const labels: Record<string, string> = { en: 'English', fr: 'French' };
+    return labels[value] ?? value.toUpperCase();
+  }
+
+  protected documentLanguageLabel(document: DocumentSummary): string {
+    const language = this.languageLabel(document.language);
+    if (document.language_detection_confidence === null) {
+      return language;
+    }
+    return `${language} · detected ${Math.round(document.language_detection_confidence * 100)}%`;
   }
 
   private formatDateForApi(date: Date | string | null | undefined): string | null {

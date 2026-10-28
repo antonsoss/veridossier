@@ -13,7 +13,6 @@ class DocumentUploadMetadata(BaseModel):
     """Metadata supplied by the user during PDF upload."""
 
     agency: str
-    language: str
     version_date: date | None = None
     original_source_url: str | None = None
     workspace_id: str
@@ -39,6 +38,8 @@ class DocumentSummary(BaseModel):
     title: str
     agency: str
     language: str
+    language_detection_method: str = "legacy_user_supplied"
+    language_detection_confidence: float | None = Field(default=None, ge=0, le=1)
     version_date: date | None = None
     original_source_url: str | None = None
     local_file_path: str

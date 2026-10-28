@@ -7,6 +7,8 @@ export interface DocumentSummary {
   title: string;
   agency: string;
   language: string;
+  language_detection_method: string;
+  language_detection_confidence: number | null;
   version_date: string | null;
   original_source_url: string | null;
   local_file_path: string;
@@ -35,7 +37,6 @@ export interface DocumentDetail extends DocumentSummary {
 
 export interface DocumentUploadMetadata {
   agency: string;
-  language: string;
   versionDate?: string | null;
   sourceUrl?: string | null;
 }
@@ -76,8 +77,7 @@ export class DocumentService {
   private buildUploadParams(file: File, metadata: DocumentUploadMetadata): HttpParams {
     let params = new HttpParams()
       .set('filename', file.name)
-      .set('agency', metadata.agency)
-      .set('language', metadata.language);
+      .set('agency', metadata.agency);
 
     if (metadata.versionDate) {
       params = params.set('version_date', metadata.versionDate);

@@ -25,6 +25,7 @@ from veridossier.ingestion.pdf import (
     extract_pdf,
     validate_pdf_bytes,
 )
+from veridossier.ingestion.language import LanguageDetectionError, detect_document_language
 from veridossier.retrieval.references import extract_regulatory_references
 from veridossier.settings import Settings
 
@@ -130,7 +131,18 @@ class DocumentStore:
             raise DuplicateDocumentError(existing_document)
 
         extracted_pdf = extract_pdf(pdf_bytes, file_name=file_name)
+        try:
+            language_detection = detect_document_language(
+                page.text for page in extracted_pdf.pages
+            )
+        except LanguageDetectionError as exc:
+            raise PdfIngestionError(str(exc)) from exc
+
         passages = create_passages(extracted_pdf.pages)
+        if not passages:
+            raise PdfIngestionError(
+                "The PDF has no extractable passages. Scanned PDFs require OCR and are not supported yet."
+            )
         local_file_path = self._write_pdf(metadata.workspace_id, document_hash, pdf_bytes)
         document_id = ObjectId()
         created_at = datetime.now(UTC)
@@ -139,7 +151,9 @@ class DocumentStore:
             "_id": document_id,
             "title": extracted_pdf.title,
             "agency": metadata.agency,
-            "language": metadata.language,
+            "language": language_detection.language,
+            "language_detection_method": language_detection.method,
+            "language_detection_confidence": language_detection.confidence,
             "version_date": metadata.version_date.isoformat() if metadata.version_date else None,
             "original_source_url": metadata.original_source_url,
             "local_file_path": str(local_file_path),
@@ -157,7 +171,7 @@ class DocumentStore:
                 "document_id": document_id,
                 "workspace_id": metadata.workspace_id,
                 "agency": metadata.agency,
-                "language": metadata.language,
+                "language": language_detection.language,
                 "document_title": extracted_pdf.title,
                 "regulatory_references": extract_regulatory_references(
                     f"{extracted_pdf.title}\n{passage.passage_text}"
@@ -188,6 +202,9 @@ class DocumentStore:
                 "sha256_hash": document_hash,
                 "page_count": extracted_pdf.page_count,
                 "passage_count": len(passages),
+                "language": language_detection.language,
+                "language_detection_method": language_detection.method,
+                "language_detection_confidence": language_detection.confidence,
             },
         )
         return self._serialize_document(document_record)
@@ -280,6 +297,10 @@ class DocumentStore:
             title=record["title"],
             agency=record["agency"],
             language=record["language"],
+            language_detection_method=record.get(
+                "language_detection_method", "legacy_user_supplied"
+            ),
+            language_detection_confidence=record.get("language_detection_confidence"),
             version_date=record.get("version_date"),
             original_source_url=record.get("original_source_url"),
             local_file_path=record["local_file_path"],
