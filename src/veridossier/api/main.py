@@ -1,11 +1,13 @@
 """FastAPI application, system status, and document ingestion endpoints."""
 
+from asyncio import Lock
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import date
 from typing import Annotated, Literal
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response, status
+from fastapi.concurrency import run_in_threadpool
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -68,6 +70,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     database.connect()
     app.state.database = database
     app.state.document_store = DocumentStore(database, settings)
+    app.state.document_upload_lock = Lock()
     app.state.evidence_store = EvidenceStore(database)
     app.state.retrieval_service = HybridRetrievalService(database, settings)
     qwen_generator = LocalQwenGenerator(settings)
@@ -184,12 +187,15 @@ async def create_document(
         original_source_url=source_url,
         workspace_id=workspace_id or get_settings().default_workspace_id,
     )
+    pdf_bytes = await request.body()
     try:
-        return request.app.state.document_store.create_document(
-            file_name=filename,
-            pdf_bytes=await request.body(),
-            metadata=metadata,
-        )
+        async with request.app.state.document_upload_lock:
+            return await run_in_threadpool(
+                request.app.state.document_store.create_document,
+                file_name=filename,
+                pdf_bytes=pdf_bytes,
+                metadata=metadata,
+            )
     except DuplicateDocumentError as exc:
         return JSONResponse(
             status_code=status.HTTP_409_CONFLICT,

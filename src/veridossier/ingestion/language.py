@@ -136,8 +136,7 @@ def detect_document_language(page_texts: Iterable[str]) -> LanguageDetection:
     sample = _bounded_sample(page_texts)
     if not sample:
         raise LanguageDetectionError(
-            "The PDF has no extractable text, so its language could not be detected. "
-            "Scanned PDFs require OCR and are not supported yet."
+            "The PDF has no extractable text, so its language could not be detected."
         )
 
     normalized = _normalize_for_detection(sample)

@@ -5,9 +5,14 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import dataclass
 from hashlib import sha256
-from io import BytesIO
 from pathlib import Path
+from tempfile import TemporaryDirectory
+import json
 import re
+import subprocess
+import sys
+
+from veridossier.settings import Settings
 
 
 class PdfIngestionError(ValueError):
@@ -55,29 +60,45 @@ def calculate_sha256(pdf_bytes: bytes) -> str:
     return sha256(pdf_bytes).hexdigest()
 
 
-def extract_pdf(pdf_bytes: bytes, *, file_name: str) -> ExtractedPdf:
-    """Extract title metadata and text by page from a PDF."""
-    try:
-        from pypdf import PdfReader
-        from pypdf.errors import PdfReadError
-    except ImportError as exc:
-        raise PdfIngestionError("Install pypdf to ingest PDF documents.") from exc
+def extract_pdf(pdf_bytes: bytes, *, file_name: str, settings: Settings) -> ExtractedPdf:
+    """Run local PaddleOCR and preserve each original page number, including blank pages."""
+    with TemporaryDirectory(prefix="veridossier-ocr-") as work_dir:
+        output = Path(work_dir) / "pages.json"
+        try:
+            completed = subprocess.run(
+                [
+                    sys.executable,
+                    "-IB",
+                    str(Path(__file__).with_name("paddleocr_worker.py")),
+                    "--models",
+                    str(settings.ocr_model_dir.absolute()),
+                    "--output",
+                    str(output),
+                ],
+                input=pdf_bytes,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=settings.ocr_timeout_seconds,
+                check=False,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise PdfIngestionError("PaddleOCR timed out while processing the PDF.") from exc
+        except OSError as exc:
+            raise PdfIngestionError("The local PaddleOCR worker could not be started.") from exc
 
-    try:
-        reader = PdfReader(BytesIO(pdf_bytes))
-        if reader.is_encrypted:
-            reader.decrypt("")
-        raw_metadata_title = getattr(reader.metadata, "title", None) if reader.metadata else None
-        title = _clean_title(raw_metadata_title) or _title_from_file_name(file_name)
-        pages = [
-            ExtractedPage(page_number=index, text=page.extract_text() or "")
-            for index, page in enumerate(reader.pages, start=1)
-        ]
-    except (PdfReadError, OSError, ValueError) as exc:
-        raise PdfIngestionError("The uploaded PDF could not be read.") from exc
+        if completed.returncode != 0:
+            raise PdfIngestionError("PaddleOCR could not process the PDF. Check the local OCR setup.")
+        try:
+            result = json.loads(output.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise PdfIngestionError("PaddleOCR did not return a readable result.") from exc
 
-    cleaned_pages = clean_repeated_page_noise(pages)
-    return ExtractedPdf(title=title, page_count=len(pages), pages=cleaned_pages)
+    if "error" in result:
+        raise PdfIngestionError(result["error"])
+
+    title = _clean_title(result["title"]) or _title_from_file_name(file_name)
+    pages = [ExtractedPage(index, text) for index, text in enumerate(result["pages"], start=1)]
+    return ExtractedPdf(title=title, page_count=len(pages), pages=clean_repeated_page_noise(pages))
 
 
 def clean_repeated_page_noise(pages: list[ExtractedPage]) -> list[ExtractedPage]:
@@ -176,7 +197,7 @@ def _find_repeated_boundary_lines(pages: list[ExtractedPage]) -> set[str]:
         lines = [line.strip() for line in page.text.splitlines() if line.strip()]
         if not lines:
             continue
-        boundary_lines.extend([lines[0], lines[-1]])
+        boundary_lines.extend({lines[0], lines[-1]})
 
     threshold = max(2, len(pages) // 2)
     return {

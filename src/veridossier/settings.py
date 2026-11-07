@@ -3,6 +3,7 @@
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import PositiveInt
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -18,6 +19,8 @@ class Settings(BaseSettings):
     runtime_data_dir: Path = Path("runtime_data")
     default_workspace_id: str = "demo"
     max_pdf_upload_mb: int = 25
+    ocr_model_dir: Path = Path("models/paddleocr")
+    ocr_timeout_seconds: PositiveInt = 600
     zero_egress: bool = True
     enforce_loopback_only: bool = True
     retain_query_text: bool = False

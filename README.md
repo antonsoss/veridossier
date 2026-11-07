@@ -17,7 +17,7 @@ VeriDossier is a local-first regulatory evidence assistant for life-sciences tea
 | --- | --- |
 | FastAPI service | Typed APIs, configuration, health checks, local AI orchestration |
 | Angular app | Library, Ask, Compare, About views with typed API services and branded UI |
-| PDF ingestion | Validation, SHA-256 hashing, metadata capture, page-aware passages |
+| PDF ingestion | Validation, SHA-256 hashing, local PaddleOCR, page-aware passages |
 | Hybrid retrieval | MongoDB keyword search, E5 embeddings, FAISS, reciprocal-rank fusion |
 | Local generation | Qwen3-4B GGUF through llama.cpp with structured claims |
 | Citation validation | Workspace, chunk, page, and exact-quote checks before display |
@@ -42,7 +42,7 @@ The key result is evidence discipline: VeriDossier does not treat generated text
 
 | Component | Main output |
 | --- | --- |
-| PDF ingestion | Stored PDF, metadata, page-aware passages |
+| PDF ingestion | Stored PDF, metadata, page-aware PaddleOCR passages |
 | MongoDB | Authoritative document and passage store |
 | E5 + FAISS | Semantic matches mapped to MongoDB chunks |
 | MongoDB text index | Exact keyword and regulatory-reference matches |
@@ -81,11 +81,12 @@ flowchart LR
         M1["E5 model cache"]
         M2["Qwen GGUF cache"]
         M3["llama.cpp"]
+        M4["PaddleOCR model files"]
     end
 
     subgraph Runtime["Zero-egress runtime"]
         A["Local PDFs"]
-        B["PDF ingestion<br/>validate, hash, extract, chunk"]
+        B["PDF ingestion<br/>validate, hash, run PaddleOCR, chunk"]
         C["MongoDB<br/>documents, chunks, audit_events"]
         D["E5 embeddings"]
         E["FAISS index"]
@@ -99,6 +100,7 @@ flowchart LR
     M1 -. prepared before demo .-> D
     M2 -. prepared before demo .-> H
     M3 -. installed before demo .-> H
+    M4 -. prepared before demo .-> B
     A --> B --> C
     C --> D --> E --> G
     C --> F --> G
@@ -126,6 +128,14 @@ brew install llama.cpp
 .venv/bin/python tools/prepare_generation_stack.py
 ```
 
+Prepare PaddleOCR's models once while online. The API and the OCR worker use the same Python 3.13 environment. The API starts OCR in a separate process for each upload.
+
+```bash
+.venv/bin/python src/veridossier/ingestion/paddleocr_worker.py --prepare
+```
+
+The preparation command saves the pinned OCR models under `models/paddleocr`. The recognition model handles English and French text. At runtime the worker uses these local files and blocks Python network access. Set `VERIDOSSIER_OCR_MODEL_DIR` in `.env` if you use a different path. CPU OCR can take several minutes for a dense monograph. For long documents, you can adjust `VERIDOSSIER_OCR_TIMEOUT_SECONDS` (default 600).
+
 Keep model auto-download flags disabled before a zero-egress demo.
 If you want the status panel to show approved model checksums, record local model files into the ignored runtime manifest:
 
@@ -135,19 +145,23 @@ If you want the status panel to show approved model checksums, record local mode
 
 ### Building the local evidence base
 
-Start MongoDB, run the app, and upload PDFs from Library. Ingestion detects English or French locally from the extracted text, stores the detection method and confidence, and then saves page-aware passages in MongoDB. Passages are capped at about 900 characters and never cross page boundaries. Textless, scanned, or ambiguous-language PDFs are rejected instead of silently defaulting to English.
+Start MongoDB, run the app, and upload PDFs from Library. PaddleOCR reads every page, including scans, and keeps the original page numbers. Ingestion detects English or French from the recognized text, stores the detection method and confidence, and saves passages in MongoDB. Passages are capped at about 900 characters and never cross page boundaries. Uploads are rejected when OCR finds no text or the language is ambiguous.
+
+Existing documents keep their stored passages. To regenerate passages with PaddleOCR, remove the existing document in Library and upload the original PDF again. Compare any critical quoted text against the PDF page, since citation validation checks the stored OCR transcript.
 
 ## Setup
+
+Install Python 3.13 before setting up the project. On macOS, use `brew install python@3.13`. For an existing checkout, recreate `.venv` with Python 3.13 and keep your existing `.env`.
 
 ```bash
 git clone https://github.com/antonsoss/veridossier.git
 cd veridossier
-python3.14 -m venv .venv
+python3.13 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
 python -m pip install -r requirements.lock
-python -m pip install --no-deps -e .
-cp .env.example .env
+python -m pip install --no-build-isolation --no-deps -e .
+test -f .env || cp .env.example .env
 ```
 
 Install the frontend dependencies:
@@ -211,7 +225,7 @@ Open `http://localhost:4200`. API docs are available at `http://localhost:8000/d
 
 ## Deployment
 
-VeriDossier is currently optimized for a local zero-egress demo. A production version would package Angular, FastAPI, MongoDB, FAISS, model artifacts, and llama.cpp inside a controlled private environment with outbound runtime networking blocked.
+VeriDossier is currently optimized for a local zero-egress demo. A production version would package Angular, FastAPI, MongoDB, FAISS, the PaddleOCR worker, model artifacts, and llama.cpp inside a controlled private environment with outbound runtime networking blocked.
 
 ### API endpoints
 

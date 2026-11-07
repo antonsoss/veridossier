@@ -130,7 +130,7 @@ class DocumentStore:
         if existing_document is not None:
             raise DuplicateDocumentError(existing_document)
 
-        extracted_pdf = extract_pdf(pdf_bytes, file_name=file_name)
+        extracted_pdf = extract_pdf(pdf_bytes, file_name=file_name, settings=self._settings)
         try:
             language_detection = detect_document_language(
                 page.text for page in extracted_pdf.pages
@@ -141,7 +141,7 @@ class DocumentStore:
         passages = create_passages(extracted_pdf.pages)
         if not passages:
             raise PdfIngestionError(
-                "The PDF has no extractable passages. Scanned PDFs require OCR and are not supported yet."
+                "PaddleOCR did not find any passages in the PDF."
             )
         local_file_path = self._write_pdf(metadata.workspace_id, document_hash, pdf_bytes)
         document_id = ObjectId()

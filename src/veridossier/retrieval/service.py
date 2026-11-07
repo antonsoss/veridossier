@@ -141,8 +141,8 @@ class WorkspaceFaissIndex:
         if search_limit <= 0:
             return []
 
-        faiss = self._import_faiss()
         query_embedding = self._as_float32_matrix(self._embedding_model.embed_query(query))
+        faiss = self._import_faiss()
         index = faiss.read_index(str(self._index_path(workspace_id)))
         _, positions = index.search(query_embedding, search_limit)
         return [int(position) for position in positions[0] if int(position) >= 0]
@@ -154,10 +154,10 @@ class WorkspaceFaissIndex:
         chunk_records: list[dict[str, Any]],
         signature: str,
     ) -> dict[str, Any]:
-        faiss = self._import_faiss()
         embeddings = self._as_float32_matrix(
             self._embedding_model.embed_passages(record["passage_text"] for record in chunk_records)
         )
+        faiss = self._import_faiss()
         dimension = int(embeddings.shape[1])
         index = faiss.IndexFlatIP(dimension)
         index.add(embeddings)
@@ -216,6 +216,7 @@ class WorkspaceFaissIndex:
         return np.ascontiguousarray(array)
 
     def _import_faiss(self):
+        # Import after embedding. Loading FAISS before PyTorch can crash inference on macOS.
         try:
             import faiss
         except ImportError as exc:  # pragma: no cover - exercised in a local runtime
