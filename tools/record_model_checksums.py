@@ -45,7 +45,7 @@ def parse_args() -> argparse.Namespace:
         action="append",
         metavar=("LABEL", "PATH"),
         required=True,
-        help="Model label and local file path, for example: --model Qwen/Qwen3-4B-GGUF:Q4_K_M models/qwen.gguf",
+        help="Model label and local file path, for example: --model ggml-org/Qwen3-1.7B-GGUF:Q4_K_M models/qwen.gguf",
     )
     parser.add_argument("--output", type=Path, help="Optional manifest path. Defaults to runtime_data/model_checksums.json.")
     return parser.parse_args()

@@ -185,7 +185,7 @@ def evaluate_answerable_question(
             "question": question["question"],
             "agency_filters": agency_filters,
             "document_ids": question.get("document_ids", []),
-            "limit": question.get("limit", 6),
+            "limit": question.get("limit", 5),
         },
     )
     record_answer_metrics(metrics, answer_body, total_latency_ms)
@@ -224,7 +224,7 @@ def evaluate_comparison_question(
             "question": question["question"],
             "agencies": question["agencies"],
             "document_ids": question.get("document_ids", []),
-            "limit": question.get("limit", 6),
+            "limit": question.get("limit", 5),
         },
     )
     agency_rows = []
@@ -270,7 +270,7 @@ def evaluate_unanswerable_question(
             "question": question["question"],
             "agency_filters": question.get("agency_filters", []),
             "document_ids": question.get("document_ids", []),
-            "limit": question.get("limit", 6),
+            "limit": question.get("limit", 5),
         },
     )
     record_answer_metrics(metrics, response_body, total_latency_ms)

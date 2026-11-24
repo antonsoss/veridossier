@@ -96,7 +96,7 @@ def test_hybrid_retrieval_filters_by_workspace_and_returns_debug_ranks(tmp_path)
             query="What evidence supports the proposed shelf life?",
             agency_filters=["Health Canada"],
             document_ids=[],
-            limit=6,
+            limit=5,
         )
     )
 

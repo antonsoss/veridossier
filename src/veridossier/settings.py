@@ -3,7 +3,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import PositiveInt
+from pydantic import Field, PositiveInt, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -31,18 +31,29 @@ class Settings(BaseSettings):
     embedding_batch_size: int = 32
     semantic_candidate_pool_size: int = 50
     hybrid_rrf_k: int = 60
+    retrieval_chunk_size_tokens: int = Field(default=300, ge=1)
+    retrieval_chunk_overlap_tokens: int = Field(default=60, ge=0)
     llama_command: str = "llama"
-    generation_model_ref: str = "Qwen/Qwen3-4B-GGUF:Q4_K_M"
+    generation_model_ref: str = "ggml-org/Qwen3-1.7B-GGUF:Q4_K_M"
     generation_model_path: Path | None = None
     generation_model_auto_download: bool = False
     generation_model_checksum: str | None = None
-    generation_max_evidence_passages: int = 6
-    generation_max_passage_chars: int = 1_200
-    generation_max_tokens: int = 900
-    generation_context_size: int = 8_192
+    generation_max_evidence_passages: int = Field(default=5, ge=1, le=5)
+    generation_max_tokens: int = 512
+    generation_context_size: int = 4_096
     generation_temperature: float = 0.2
     generation_timeout_seconds: int = 180
     frontend_dist_dir: Path = Path("frontend/dist/frontend/browser")
+
+    @model_validator(mode="after")
+    def validate_retrieval_chunking(self) -> "Settings":
+        """Require overlap to leave forward progress through each page."""
+        if self.retrieval_chunk_overlap_tokens >= self.retrieval_chunk_size_tokens:
+            raise ValueError(
+                "VERIDOSSIER_RETRIEVAL_CHUNK_OVERLAP_TOKENS must be smaller than "
+                "VERIDOSSIER_RETRIEVAL_CHUNK_SIZE_TOKENS."
+            )
+        return self
 
     @property
     def document_storage_dir(self) -> Path:

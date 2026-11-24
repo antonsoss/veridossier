@@ -227,7 +227,7 @@ export class ComparePage {
         question,
         agencies: this.selectedAgencies(),
         document_ids: [],
-        limit: 6,
+        limit: 5,
       })
       .subscribe({
         next: (response) => {

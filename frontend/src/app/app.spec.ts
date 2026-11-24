@@ -29,7 +29,7 @@ describe('App', () => {
                 assets_local: true,
                 allowed_runtime_connections: ['127.0.0.1', 'localhost', 'local MongoDB', 'local llama.cpp'],
                 embedding_model: 'intfloat/multilingual-e5-small',
-                generation_model: 'Qwen/Qwen3-4B-GGUF:Q4_K_M',
+                generation_model: 'ggml-org/Qwen3-1.7B-GGUF:Q4_K_M',
                 llama_command_available: true,
                 model_checksums_recorded: false,
                 model_checksums: {
@@ -59,7 +59,7 @@ describe('App', () => {
     expect(page.textContent).toContain('No external AI requests');
     expect(page.textContent).toContain('Privacy verified');
     expect(page.textContent).toContain('intfloat/multilingual-e5-small');
-    expect(page.textContent).toContain('Qwen/Qwen3-4B-GGUF:Q4_K_M');
+    expect(page.textContent).toContain('ggml-org/Qwen3-1.7B-GGUF:Q4_K_M');
     expect(page.querySelector<HTMLImageElement>('.as-logo-light')?.getAttribute('src')).toBe(
       '/brand/logo/as-shell-compact-light.svg',
     );

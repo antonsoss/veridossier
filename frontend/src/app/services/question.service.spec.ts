@@ -37,7 +37,7 @@ describe('QuestionService', () => {
         question: 'What evidence supports the proposed shelf life?',
         agency_filters: ['Health Canada'],
         document_ids: [],
-        limit: 6,
+        limit: 5,
       })
       .subscribe((answer) => expect(answer).toEqual(response));
 

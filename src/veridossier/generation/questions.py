@@ -159,7 +159,6 @@ class QuestionAnsweringService:
     def _bounded_evidence(self, search_results, *, workspace_id: str) -> list[EvidenceChunk]:
         evidence: list[EvidenceChunk] = []
         for result in search_results[: self._settings.generation_max_evidence_passages]:
-            passage_text = result.passage_text[: self._settings.generation_max_passage_chars]
             evidence.append(
                 EvidenceChunk(
                     chunk_id=result.chunk_id,
@@ -170,7 +169,7 @@ class QuestionAnsweringService:
                     language=result.language,
                     page_number=result.page_number,
                     passage_position=result.passage_position,
-                    passage_text=passage_text,
+                    passage_text=result.passage_text,
                 )
             )
         return evidence

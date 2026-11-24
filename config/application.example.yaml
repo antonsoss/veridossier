@@ -14,4 +14,6 @@ security:
 retrieval:
   lexical_results: 10
   semantic_results: 10
-  final_results: 6
+  chunk_size_tokens: 300
+  chunk_overlap_tokens: 60
+  final_results: 5

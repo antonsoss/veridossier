@@ -162,6 +162,21 @@ def test_question_answering_prompt_includes_quote_options() -> None:
     assert "Use quote_options for citations." in generator.prompt
 
 
+def test_question_answering_preserves_full_retrieved_passage() -> None:
+    long_passage = "Evidence " * 400
+    result = _search_result().model_copy(update={"passage_text": long_passage})
+    service = QuestionAnsweringService(
+        retrieval_service=FakeRetrievalService(results=[result]),
+        generator=FakeGenerator(),
+        citation_validator=FakeCitationValidator(),
+        settings=Settings(),
+    )
+
+    evidence = service._bounded_evidence([result], workspace_id="demo")
+
+    assert evidence[0].passage_text == long_passage
+
+
 class FakeRetrievalService:
     def __init__(self, *, results: list[SearchResult]) -> None:
         self._results = results

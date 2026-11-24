@@ -59,7 +59,7 @@ def test_health_reports_connected_components(monkeypatch) -> None:
     assert body["runtime_downloads_disabled"] is True
     assert body["query_retention"] == "disabled"
     assert body["embedding_model"] == "intfloat/multilingual-e5-small"
-    assert body["generation_model"] == "Qwen/Qwen3-4B-GGUF:Q4_K_M"
+    assert body["generation_model"] == "ggml-org/Qwen3-1.7B-GGUF:Q4_K_M"
     assert "Content-Security-Policy" in response.headers
 
 
@@ -210,7 +210,7 @@ def test_search_retrieves_ranked_evidence_without_generation(monkeypatch) -> Non
                 "query": "What evidence supports the proposed shelf life?",
                 "agency_filters": ["Health Canada"],
                 "document_ids": [],
-                "limit": 6,
+                "limit": 5,
             },
         )
 
@@ -240,7 +240,7 @@ def test_search_reports_when_local_retrieval_stack_is_unavailable(monkeypatch) -
         client.app.state.retrieval_service = FakeRetrievalService()
         response = client.post(
             "/api/search",
-            json={"workspace_id": "demo", "query": "shelf life", "limit": 6},
+            json={"workspace_id": "demo", "query": "shelf life", "limit": 5},
         )
 
     assert response.status_code == 503
@@ -285,7 +285,7 @@ def test_answer_question_returns_validated_local_answer(monkeypatch) -> None:
                 "question": "What evidence supports the proposed shelf life?",
                 "agency_filters": ["Health Canada"],
                 "document_ids": [],
-                "limit": 6,
+                "limit": 5,
             },
         )
 
@@ -340,7 +340,7 @@ def test_compare_agencies_returns_one_row_per_requested_agency(monkeypatch) -> N
                 "question": "Compare stability-data expectations.",
                 "agencies": ["Health Canada", "EMA"],
                 "document_ids": [],
-                "limit": 6,
+                "limit": 5,
             },
         )
 

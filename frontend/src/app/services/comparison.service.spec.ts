@@ -44,7 +44,7 @@ describe('ComparisonService', () => {
         question: 'Compare stability expectations.',
         agencies: ['Health Canada', 'EMA'],
         document_ids: [],
-        limit: 6,
+        limit: 5,
       })
       .subscribe((comparison) => expect(comparison).toEqual(response));
 

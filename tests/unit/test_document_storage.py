@@ -5,7 +5,12 @@ from types import SimpleNamespace
 import pytest
 
 from veridossier.domain.documents import DocumentUploadMetadata
-from veridossier.ingestion.pdf import ExtractedPage, ExtractedPdf, PdfIngestionError
+from veridossier.ingestion.pdf import (
+    ExtractedPage,
+    ExtractedPdf,
+    PdfIngestionError,
+    WhitespacePassageTokenizer,
+)
 from veridossier.settings import Settings
 from veridossier.storage.documents import DocumentStore
 
@@ -34,7 +39,14 @@ def _store(tmp_path) -> tuple[DocumentStore, SimpleNamespace]:
         audit_events=FakeCollection(),
     )
     database = SimpleNamespace(database=collections)
-    return DocumentStore(database, Settings(runtime_data_dir=tmp_path)), collections
+    return (
+        DocumentStore(
+            database,
+            Settings(runtime_data_dir=tmp_path),
+            passage_tokenizer=WhitespacePassageTokenizer(),
+        ),
+        collections,
+    )
 
 
 def _metadata() -> DocumentUploadMetadata:

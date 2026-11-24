@@ -204,7 +204,7 @@ export class AskPage implements OnInit {
         question,
         agency_filters: this.selectedAgencies(),
         document_ids: this.selectedDocumentIds(),
-        limit: 6,
+        limit: 5,
       })
       .subscribe({
         next: (response) => {

@@ -30,7 +30,7 @@ describe('SearchService', () => {
         query: 'What evidence supports the proposed shelf life?',
         agency_filters: ['Health Canada'],
         document_ids: [],
-        limit: 6,
+        limit: 5,
       })
       .subscribe((searchResponse) => expect(searchResponse).toEqual(response));
 
@@ -38,7 +38,7 @@ describe('SearchService', () => {
     expect(request.request.method).toBe('POST');
     expect(request.request.body.workspace_id).toBe('demo');
     expect(request.request.body.agency_filters).toEqual(['Health Canada']);
-    expect(request.request.body.limit).toBe(6);
+    expect(request.request.body.limit).toBe(5);
     request.flush(response);
   });
 });

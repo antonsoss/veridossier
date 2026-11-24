@@ -7,6 +7,14 @@ from veridossier.generation.qwen import LocalQwenGenerator
 from veridossier.settings import Settings
 
 
+def test_proposal_generation_defaults_are_pinned() -> None:
+    settings = Settings()
+
+    assert settings.generation_model_ref == "ggml-org/Qwen3-1.7B-GGUF:Q4_K_M"
+    assert settings.generation_context_size == 4_096
+    assert settings.generation_max_tokens == 512
+
+
 def test_llama_command_runs_quiet_single_turn_generation(tmp_path: Path) -> None:
     """The local runner should not echo prompts or stay in interactive CLI mode."""
     model_path = tmp_path / "qwen.gguf"

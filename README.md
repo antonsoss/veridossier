@@ -19,7 +19,7 @@ VeriDossier is a local-first regulatory evidence assistant for life-sciences tea
 | Angular app | Library, Ask, Compare, About views with typed API services and branded UI |
 | PDF ingestion | Validation, SHA-256 hashing, local PaddleOCR, page-aware passages |
 | Hybrid retrieval | MongoDB keyword search, E5 embeddings, FAISS, reciprocal-rank fusion |
-| Local generation | Qwen3-4B GGUF through llama.cpp with structured claims |
+| Local generation | Qwen3-1.7B Q4_K_M GGUF through llama.cpp with structured claims |
 | Citation validation | Workspace, chunk, page, and exact-quote checks before display |
 
 ## Current results
@@ -37,6 +37,80 @@ VeriDossier is a local-first regulatory evidence assistant for life-sciences tea
 | External AI calls during intended runtime | 0 |
 
 The key result is evidence discipline: VeriDossier does not treat generated text as evidence unless it can link the answer back to validated local source text.
+
+### Experiment generation baseline
+
+The proposal baseline is the repository default for experiments:
+
+| Setting | Default |
+| --- | --- |
+| Generation model | `ggml-org/Qwen3-1.7B-GGUF:Q4_K_M` |
+| Context size | `4,096` tokens |
+| Maximum output | `512` tokens |
+
+For these experiments, keep `VERIDOSSIER_GENERATION_MODEL_REF` pointed at this Qwen3-1.7B artifact; the repository must not silently switch to a larger generation model.
+
+### Proposal-aligned retrieval protocol
+
+The retrieval experiment uses one fixed protocol so results are reproducible:
+
+| Setting | Default |
+| --- | --- |
+| Passage tokenizer | Fast tokenizer for `intfloat/multilingual-e5-small` |
+| Passage size | `300` tokenizer tokens |
+| Passage overlap | `60` tokenizer tokens within the same page |
+| Page boundaries | Never crossed; overlap never carries to another page |
+| Evidence returned | Top `5` hybrid-search passages |
+| Generation input | Retrieved passages are not truncated by character count |
+
+The FAISS index signature includes the embedding model and chunking settings. After documents are re-ingested, the next retrieval automatically rebuilds an index whose protocol metadata no longer matches the previous one.
+
+## Retrieval protocol implementation record
+
+This section records the implementation decisions that will form the technical basis of the final report.
+
+### Problem addressed
+
+The submitted proposal defined a retrieval experiment using top-five evidence, 300-token passages, and 60-token overlap. The repository had drifted from that protocol: retrieval defaults allowed six results, passages were created with a character limit, and there was no overlap. The implementation now treats the proposal as the experiment contract rather than as an informal target.
+
+### Design decisions
+
+| Decision | Rationale |
+| --- | --- |
+| Token-based chunking | A tokenizer-based limit is reproducible across English and French and matches the proposal more directly than a character count. |
+| E5 tokenizer | Passage boundaries use the fast tokenizer for the same `intfloat/multilingual-e5-small` model used for embeddings. |
+| Page-bounded windows | A passage never crosses a PDF page, preserving page-level citation validity. |
+| 60-token overlap | Adjacent windows retain boundary context without mixing evidence from separate pages. |
+| Top-five evidence | Retrieval, generation, comparison, UI, and evaluation inputs use the same maximum evidence count. |
+| No character truncation | The complete stored passage is supplied to generation so the 300-token protocol is not silently changed later. |
+
+### Implementation map
+
+The protocol is implemented in the following layers:
+
+1. `Settings` defines the 300/60 chunking defaults and rejects invalid overlap values.
+2. PDF ingestion loads the local fast E5 tokenizer, creates offset-preserving windows, and resets passage numbering for each page.
+3. `DocumentStore` passes the configured tokenizer and chunk sizes into MongoDB ingestion.
+4. Search and generation request models cap evidence at five passages; the Angular Ask and Compare pages use five as well.
+5. Evaluation datasets and runners use the same limit, keeping experiment inputs aligned with the application.
+6. FAISS metadata and signatures include the embedding model and chunking settings, so a changed protocol cannot silently reuse an old vector index.
+
+### Reproducibility and migration notes
+
+The embedding model and tokenizer must be prepared before ingestion. New uploads use the protocol above. Existing MongoDB documents retain their previously stored passages; they must be removed and uploaded again through Library after a chunking-protocol change. The next retrieval rebuilds the workspace FAISS cache from the new MongoDB passages. No PDFs, MongoDB data, embeddings, FAISS indexes, or model files are committed to the repository.
+
+This change establishes the experimental protocol but does not yet claim an improvement in retrieval or answer quality. Those claims require running the evaluation suite on the re-ingested corpus and recording retrieval, citation, generation, latency, and memory results.
+
+### Implementation status for the report
+
+| Item | Status |
+| --- | --- |
+| Proposal-aligned chunking and top-five evidence | Implemented |
+| English/French page-preserving passage creation | Implemented in the ingestion path |
+| FAISS protocol invalidation | Implemented; rebuild occurs on next retrieval |
+| Regression tests for overlap, defaults, validation, and full passage preservation | Added |
+| Full pytest run in this checkout | Pending environment setup; `.venv` and pytest are not currently present |
+| Runtime corpus re-ingestion and end-to-end evaluation | Pending local model, MongoDB, and corpus setup |
 
 ## Workflow
 
@@ -140,14 +214,14 @@ Keep model auto-download flags disabled before a zero-egress demo.
 If you want the status panel to show approved model checksums, record local model files into the ignored runtime manifest:
 
 ```bash
-.venv/bin/python tools/record_model_checksums.py --model Qwen/Qwen3-4B-GGUF:Q4_K_M /path/to/qwen.gguf
+.venv/bin/python tools/record_model_checksums.py --model ggml-org/Qwen3-1.7B-GGUF:Q4_K_M /path/to/qwen.gguf
 ```
 
 ### Building the local evidence base
 
-Start MongoDB, run the app, and upload PDFs from Library. PaddleOCR reads every page, including scans, and keeps the original page numbers. Ingestion detects English or French from the recognized text, stores the detection method and confidence, and saves passages in MongoDB. Passages are capped at about 900 characters and never cross page boundaries. Uploads are rejected when OCR finds no text or the language is ambiguous.
+Start MongoDB, run the app, and upload PDFs from Library. PaddleOCR reads every page, including scans, and keeps the original page numbers. Ingestion detects English or French from the recognized text, stores the detection method and confidence, and saves 300-token E5-tokenizer passage windows in MongoDB with 60-token overlap. Windows never cross page boundaries. Uploads are rejected when OCR finds no text or the language is ambiguous.
 
-Existing documents keep their stored passages. To regenerate passages with PaddleOCR, remove the existing document in Library and upload the original PDF again. Compare any critical quoted text against the PDF page, since citation validation checks the stored OCR transcript.
+Existing documents keep their stored passages. When the chunking protocol changes, remove the existing document in Library and upload the original PDF again so MongoDB stores the new windows; the next retrieval then rebuilds FAISS automatically. Compare any critical quoted text against the PDF page, since citation validation checks the stored OCR transcript.
 
 ## Setup
 

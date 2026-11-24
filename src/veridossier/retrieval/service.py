@@ -169,6 +169,8 @@ class WorkspaceFaissIndex:
             "workspace_id": workspace_id,
             "signature": signature,
             "embedding_model": self._settings.embedding_model_name,
+            "chunk_size_tokens": self._settings.retrieval_chunk_size_tokens,
+            "chunk_overlap_tokens": self._settings.retrieval_chunk_overlap_tokens,
             "chunk_ids": [str(record["_id"]) for record in chunk_records],
         }
         self._metadata_path(workspace_id).write_text(json.dumps(metadata, indent=2), encoding="utf-8")
@@ -185,6 +187,13 @@ class WorkspaceFaissIndex:
 
     def _signature(self, chunk_records: list[dict[str, Any]]) -> str:
         digest = hashlib.sha256()
+        digest.update(
+            (
+                f"embedding_model={self._settings.embedding_model_name}\n"
+                f"chunk_size_tokens={self._settings.retrieval_chunk_size_tokens}\n"
+                f"chunk_overlap_tokens={self._settings.retrieval_chunk_overlap_tokens}\n"
+            ).encode("utf-8")
+        )
         for record in chunk_records:
             created_at = record.get("created_at")
             if isinstance(created_at, datetime):

@@ -19,7 +19,10 @@ from veridossier.domain.documents import (
     PassageResponse,
 )
 from veridossier.ingestion.pdf import (
+    E5PassageTokenizer,
     PdfIngestionError,
+    PassageTokenizer,
+    PassageTokenizerUnavailableError,
     calculate_sha256,
     create_passages,
     extract_pdf,
@@ -45,9 +48,16 @@ class DocumentNotFoundError(ValueError):
 class DocumentStore:
     """Persist document metadata, page passages, and audit events."""
 
-    def __init__(self, database: MongoDatabase, settings: Settings) -> None:
+    def __init__(
+        self,
+        database: MongoDatabase,
+        settings: Settings,
+        *,
+        passage_tokenizer: PassageTokenizer | None = None,
+    ) -> None:
         self._database = database
         self._settings = settings
+        self._passage_tokenizer = passage_tokenizer
 
     @property
     def _db(self):
@@ -138,7 +148,12 @@ class DocumentStore:
         except LanguageDetectionError as exc:
             raise PdfIngestionError(str(exc)) from exc
 
-        passages = create_passages(extracted_pdf.pages)
+        passages = create_passages(
+            extracted_pdf.pages,
+            tokenizer=self._get_passage_tokenizer(),
+            max_tokens=self._settings.retrieval_chunk_size_tokens,
+            overlap_tokens=self._settings.retrieval_chunk_overlap_tokens,
+        )
         if not passages:
             raise PdfIngestionError(
                 "PaddleOCR did not find any passages in the PDF."
@@ -208,6 +223,20 @@ class DocumentStore:
             },
         )
         return self._serialize_document(document_record)
+
+    def _get_passage_tokenizer(self) -> PassageTokenizer:
+        """Load the local E5 tokenizer once for proposal-defined chunking."""
+        if self._passage_tokenizer is not None:
+            return self._passage_tokenizer
+
+        try:
+            self._passage_tokenizer = E5PassageTokenizer(
+                self._settings.embedding_model_name,
+                local_files_only=not self._settings.embedding_model_auto_download,
+            )
+        except PassageTokenizerUnavailableError as exc:
+            raise PdfIngestionError(str(exc)) from exc
+        return self._passage_tokenizer
 
     def list_documents(self, *, workspace_id: str) -> list[DocumentSummary]:
         """Return documents for one workspace, newest first."""

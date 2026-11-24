@@ -17,7 +17,7 @@ class QuestionRequest(BaseModel):
     question: str = Field(min_length=1, max_length=2_000)
     agency_filters: list[str] = Field(default_factory=list)
     document_ids: list[str] = Field(default_factory=list)
-    limit: int = Field(default=6, ge=1, le=20)
+    limit: int = Field(default=5, ge=1, le=5)
 
     @field_validator("question")
     @classmethod

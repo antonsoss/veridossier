@@ -11,6 +11,7 @@ import json
 import re
 import subprocess
 import sys
+from typing import Protocol
 
 from veridossier.settings import Settings
 
@@ -43,6 +44,69 @@ class Passage:
     page_number: int
     passage_position: int
     passage_text: str
+
+
+class PassageTokenizer(Protocol):
+    """Minimal tokenizer interface needed to create offset-preserving chunks."""
+
+    def offset_mapping(self, text: str) -> list[tuple[int, int]]:
+        """Return character offsets for non-special tokens in ``text``."""
+
+        ...
+
+
+class PassageTokenizerUnavailableError(RuntimeError):
+    """Raised when the configured local passage tokenizer cannot be loaded."""
+
+
+class WhitespacePassageTokenizer:
+    """Small deterministic tokenizer used by pure-function tests."""
+
+    def offset_mapping(self, text: str) -> list[tuple[int, int]]:
+        return [(match.start(), match.end()) for match in re.finditer(r"\S+", text)]
+
+
+class E5PassageTokenizer:
+    """Load the configured E5 tokenizer without downloading at runtime."""
+
+    def __init__(self, model_name: str, *, local_files_only: bool = True) -> None:
+        try:
+            from transformers import AutoTokenizer
+        except ImportError as exc:  # pragma: no cover - depends on local environment
+            raise PassageTokenizerUnavailableError(
+                "transformers is not installed. Install the retrieval dependencies first."
+            ) from exc
+
+        try:
+            tokenizer = AutoTokenizer.from_pretrained(
+                model_name,
+                local_files_only=local_files_only,
+                use_fast=True,
+            )
+        except Exception as exc:  # pragma: no cover - depends on local model cache
+            raise PassageTokenizerUnavailableError(
+                f"The E5 tokenizer for {model_name} is not available locally. "
+                "Prepare the embedding model before ingesting documents."
+            ) from exc
+
+        if not tokenizer.is_fast:
+            raise PassageTokenizerUnavailableError(
+                f"The tokenizer for {model_name} does not provide offset mappings."
+            )
+        self._tokenizer = tokenizer
+
+    def offset_mapping(self, text: str) -> list[tuple[int, int]]:
+        encoded = self._tokenizer(
+            text,
+            add_special_tokens=False,
+            return_offsets_mapping=True,
+            truncation=False,
+        )
+        return [
+            (int(start), int(end))
+            for start, end in encoded["offset_mapping"]
+            if int(end) > int(start)
+        ]
 
 
 def validate_pdf_bytes(pdf_bytes: bytes, *, max_size_bytes: int) -> None:
@@ -119,13 +183,27 @@ def clean_repeated_page_noise(pages: list[ExtractedPage]) -> list[ExtractedPage]
     return cleaned_pages
 
 
-def create_passages(pages: list[ExtractedPage], *, max_chars: int = 900) -> list[Passage]:
-    """Split page text into retrieval-sized passages without crossing page boundaries."""
-    # The MVP uses a simple character limit so passages stay small enough for precise retrieval
-    # while preserving enough surrounding context for later page-level citations.
+def create_passages(
+    pages: list[ExtractedPage],
+    *,
+    tokenizer: PassageTokenizer,
+    max_tokens: int = 300,
+    overlap_tokens: int = 60,
+) -> list[Passage]:
+    """Create page-bounded token windows with proposal-defined overlap."""
+    if max_tokens < 1:
+        raise ValueError("max_tokens must be positive.")
+    if overlap_tokens < 0 or overlap_tokens >= max_tokens:
+        raise ValueError("overlap_tokens must be non-negative and smaller than max_tokens.")
+
     passages: list[Passage] = []
     for page in pages:
-        page_passages = _chunk_page_text(page.text, max_chars=max_chars)
+        page_passages = _chunk_page_text(
+            page.text,
+            tokenizer=tokenizer,
+            max_tokens=max_tokens,
+            overlap_tokens=overlap_tokens,
+        )
         passages.extend(
             Passage(
                 page_number=page.page_number,
@@ -137,55 +215,32 @@ def create_passages(pages: list[ExtractedPage], *, max_chars: int = 900) -> list
     return passages
 
 
-def _chunk_page_text(text: str, *, max_chars: int) -> list[str]:
-    paragraphs = [paragraph.strip() for paragraph in text.split("\n\n") if paragraph.strip()]
+def _chunk_page_text(
+    text: str,
+    *,
+    tokenizer: PassageTokenizer,
+    max_tokens: int,
+    overlap_tokens: int,
+) -> list[str]:
+    """Slice one page into offset-preserving token windows."""
+    offsets = tokenizer.offset_mapping(text)
+    if not offsets:
+        return []
+    if len(offsets) <= max_tokens:
+        return [text.strip()]
+
+    stride = max_tokens - overlap_tokens
     chunks: list[str] = []
-    current = ""
-
-    for paragraph in paragraphs:
-        pieces = _split_long_text(paragraph, max_chars=max_chars)
-        for piece in pieces:
-            candidate = f"{current}\n\n{piece}".strip() if current else piece
-            if len(candidate) <= max_chars:
-                current = candidate
-                continue
-            if current:
-                chunks.append(current)
-            current = piece
-
-    if current:
-        chunks.append(current)
-
+    for start in range(0, len(offsets), stride):
+        end = min(start + max_tokens, len(offsets))
+        char_start = offsets[start][0]
+        char_end = offsets[end - 1][1]
+        chunk = text[char_start:char_end].strip()
+        if chunk:
+            chunks.append(chunk)
+        if end >= len(offsets):
+            break
     return chunks
-
-
-def _split_long_text(text: str, *, max_chars: int) -> list[str]:
-    if len(text) <= max_chars:
-        return [text]
-
-    sentences = re.split(r"(?<=[.!?])\s+", text)
-    pieces: list[str] = []
-    current = ""
-    for sentence in sentences:
-        if not sentence:
-            continue
-        candidate = f"{current} {sentence}".strip() if current else sentence
-        if len(candidate) <= max_chars:
-            current = candidate
-            continue
-        if current:
-            pieces.append(current)
-        current = sentence
-
-    if current:
-        pieces.append(current)
-
-    return [
-        hard_piece
-        for piece in pieces
-        for hard_piece in (piece[i : i + max_chars].strip() for i in range(0, len(piece), max_chars))
-        if hard_piece
-    ]
 
 
 def _find_repeated_boundary_lines(pages: list[ExtractedPage]) -> set[str]:
