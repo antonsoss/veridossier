@@ -32,6 +32,7 @@ VeriDossier is a local-first regulatory evidence assistant for life-sciences tea
 | Ask page with local answer workflow | Working |
 | Cross-agency comparison view | Working |
 | Citation validation and safe fallback | Working |
+| Qwen3-1.7B generation feasibility pilot | Passed and frozen |
 | Sanitized evaluation suite | Working |
 | Zero-egress status verification | Working |
 | External AI calls during intended runtime | 0 |
@@ -49,6 +50,36 @@ The proposal baseline is the repository default for experiments:
 | Maximum output | `512` tokens |
 
 For these experiments, keep `VERIDOSSIER_GENERATION_MODEL_REF` pointed at this Qwen3-1.7B artifact; the repository must not silently switch to a larger generation model.
+
+### Generation feasibility pilot
+
+The local Qwen3-1.7B generation path has been piloted and frozen with `tools/run_generation_pilot.py`. The fixture contains 16 bilingual cases: eight answerable and eight deliberately unsupported questions, using real English/French Health Canada monograph excerpts. The pilot exercises the production question-answering path, grammar-constrained JSON, citation validation, abstention, latency, peak RSS, and zero-egress checks.
+
+The frozen run uses the GGUF at `models/qwen3-1.7b-q4_k_m.gguf` with SHA-256 `d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5`. The complete configuration is recorded in `config/generation-pilot.freeze.json`; the local model and report artifacts remain ignored.
+
+| Pilot measure | Result |
+| --- | --- |
+| JSON validity | 100% (16/16) |
+| Citation selection success | 100% (8/8 answerable) |
+| Raw quote copying | 87.5% (7/8); the service maps quote IDs to authoritative exact text |
+| Final validated citation success | 100% (8/8) |
+| Final served-language compliance | 100% (8/8 answerable) |
+| Raw model-language compliance | 50% (4/8); Qwen sometimes prefixes French answers with `Yes,` |
+| Supported-answer rate | 100% (8/8) |
+| Useful abstention rate | 100% (8/8 unsupported) |
+| Median / maximum latency | 3,236.5 ms / 7,145 ms |
+| Peak child RSS | 1,845.36 MB |
+| Zero-egress | Python external probe blocked; no non-loopback connections observed; `--offline` and local model path used |
+
+The service removes a leading yes/no confirmation when a grounded claim is available, and abstains when claims are absent or fail the local lexical grounding guard. This keeps the final response in the question language and prevents an exact but semantically unsupported quote from becoming an answer. The raw model metrics remain in `evals/results/generation-pilot-report.json` for the final report.
+
+To repeat the frozen pilot after preparing the local model:
+
+```bash
+./.venv/bin/python tools/run_generation_pilot.py \
+  --seed 42 \
+  --freeze-config config/generation-pilot.freeze.json
+```
 
 ### Proposal-aligned retrieval protocol
 
@@ -109,7 +140,7 @@ This change establishes the experimental protocol but does not yet claim an impr
 | English/French page-preserving passage creation | Implemented in the ingestion path |
 | FAISS protocol invalidation | Implemented; rebuild occurs on next retrieval |
 | Regression tests for overlap, defaults, validation, and full passage preservation | Added |
-| Full pytest run in this checkout | Pending environment setup; `.venv` and pytest are not currently present |
+| Full pytest run in this checkout | 55 passed, 2 skipped because PaddleOCR models are not prepared |
 | Runtime corpus re-ingestion and end-to-end evaluation | Pending local model, MongoDB, and corpus setup |
 
 ## Workflow

@@ -92,8 +92,17 @@ class LocalQwenGenerator:
                 "off",
                 "--reasoning",
                 "off",
-                "--json-schema",
-                self._structured_answer_schema(),
+                "--seed",
+                str(self._settings.generation_seed),
+            ]
+        )
+        grammar_path = self._settings.generation_grammar_path
+        if grammar_path is not None and grammar_path.exists():
+            command.extend(["--grammar-file", str(grammar_path)])
+        else:
+            command.extend(["--json-schema", self._structured_answer_schema()])
+        command.extend(
+            [
                 "--temp",
                 str(self._settings.generation_temperature),
                 "-c",

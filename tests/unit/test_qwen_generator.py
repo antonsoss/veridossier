@@ -35,11 +35,6 @@ def test_llama_command_runs_quiet_single_turn_generation(tmp_path: Path) -> None
     assert "--no-show-timings" in command
     assert command[command.index("--color") + 1] == "off"
     assert command[command.index("--reasoning") + 1] == "off"
-    schema = json.loads(command[command.index("--json-schema") + 1])
-    assert schema["properties"]["claims"]["items"]["required"] == [
-        "statement",
-        "chunk_id",
-        "quote_id",
-        "quote",
-    ]
+    assert command[command.index("--seed") + 1] == "42"
+    assert command[command.index("--grammar-file") + 1] == "config/generation-answer.gbnf"
     assert command[command.index("-n") + 1] == "123"

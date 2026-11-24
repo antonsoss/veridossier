@@ -1,0 +1,18 @@
+{
+  "status": "frozen_after_generation_pilot",
+  "pilot_version": "generation-pilot-v5-deterministic-structured-output",
+  "model_reference": "ggml-org/Qwen3-1.7B-GGUF:Q4_K_M",
+  "model_path": "models/qwen3-1.7b-q4_k_m.gguf",
+  "model_sha256": "d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5",
+  "context_size": 4096,
+  "max_output_tokens": 512,
+  "temperature": 0.2,
+  "seed": 42,
+  "max_evidence_passages": 5,
+  "retrieval_chunk_size_tokens": 300,
+  "retrieval_chunk_overlap_tokens": 60,
+  "generation_model_auto_download": false,
+  "generation_grammar_path": "config/generation-answer.gbnf",
+  "zero_egress": true,
+  "pilot_questions_sha256": "ac113912237b69f50b125110048e416d8a2f996fadbd18e78528ba4d2bc4dfaf"
+}

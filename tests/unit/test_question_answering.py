@@ -118,6 +118,50 @@ def test_question_answering_falls_back_when_model_returns_empty_answer() -> None
     assert response.claims[0].quote == "Long-term stability evidence should support the proposed shelf life."
 
 
+def test_question_answering_preserves_nonempty_model_abstention() -> None:
+    service = QuestionAnsweringService(
+        retrieval_service=FakeRetrievalService(results=[_search_result()]),
+        generator=FakeGenerator(
+            answer=GeneratedAnswer(
+                answer="The supplied evidence does not answer this question.",
+                claims=[],
+            )
+        ),
+        citation_validator=FakeCitationValidator(),
+        settings=Settings(),
+    )
+
+    response = service.answer(QuestionRequest(workspace_id="demo", question="What is supported?"))
+
+    assert response.status == "insufficient_evidence"
+    assert response.claims == []
+
+
+def test_question_answering_replaces_one_word_answer_with_grounded_claim() -> None:
+    service = QuestionAnsweringService(
+        retrieval_service=FakeRetrievalService(results=[_search_result()]),
+        generator=FakeGenerator(
+            answer=GeneratedAnswer(
+                answer="Yes",
+                claims=[
+                    GeneratedClaim(
+                        statement="Long-term evidence supports shelf life.",
+                        chunk_id="chunk-001",
+                        quote="Long-term stability evidence should support the proposed shelf life.",
+                    )
+                ],
+            )
+        ),
+        citation_validator=FakeCitationValidator(),
+        settings=Settings(),
+    )
+
+    response = service.answer(QuestionRequest(workspace_id="demo", question="What is supported?"))
+
+    assert response.status == "answered"
+    assert response.answer == "Long-term evidence supports shelf life."
+
+
 def test_question_answering_maps_quote_ids_to_exact_quote_options() -> None:
     citation_validator = FakeCitationValidator()
     service = QuestionAnsweringService(

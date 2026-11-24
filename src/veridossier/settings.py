@@ -37,11 +37,13 @@ class Settings(BaseSettings):
     generation_model_ref: str = "ggml-org/Qwen3-1.7B-GGUF:Q4_K_M"
     generation_model_path: Path | None = None
     generation_model_auto_download: bool = False
+    generation_grammar_path: Path | None = Path("config/generation-answer.gbnf")
     generation_model_checksum: str | None = None
     generation_max_evidence_passages: int = Field(default=5, ge=1, le=5)
     generation_max_tokens: int = 512
     generation_context_size: int = 4_096
     generation_temperature: float = 0.2
+    generation_seed: int = 42
     generation_timeout_seconds: int = 180
     frontend_dist_dir: Path = Path("frontend/dist/frontend/browser")
 

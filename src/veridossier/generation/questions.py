@@ -85,6 +85,18 @@ class QuestionAnsweringService:
         )
         generation_ms = self._elapsed_ms(generation_started_at)
 
+        # A non-empty answer without claims is the model's abstention signal. Do not
+        # turn it into an extractive answer: that would erase the distinction between
+        # "the evidence does not answer this" and "the evidence supports this".
+        if generated_answer.answer.strip() and not generated_answer.claims:
+            return self._insufficient_response(
+                evidence=evidence,
+                retrieval_ms=retrieval_ms,
+                generation_ms=generation_ms,
+                validation_ms=0,
+                total_started_at=started_at,
+            )
+
         validation_started_at = perf_counter()
         try:
             validated_claims = self._citation_validator.validate(
@@ -120,7 +132,21 @@ class QuestionAnsweringService:
             )
 
         validation_ms = self._elapsed_ms(validation_started_at)
-        if not generated_answer.answer.strip():
+        if not self._claims_have_textual_support(
+            claims=generated_answer.claims,
+            evidence=evidence,
+        ):
+            return self._insufficient_response(
+                evidence=evidence,
+                retrieval_ms=retrieval_ms,
+                generation_ms=generation_ms,
+                validation_ms=validation_ms,
+                total_started_at=started_at,
+                message=CITATION_VALIDATION_FAILED_MESSAGE,
+            )
+
+        answer_text = self._display_answer_text(generated_answer)
+        if not answer_text:
             fallback_response = self._extractive_fallback_response(
                 question=request.question,
                 evidence=evidence,
@@ -145,7 +171,7 @@ class QuestionAnsweringService:
 
         return QuestionResponse(
             status="answered",
-            answer=generated_answer.answer,
+            answer=answer_text,
             claims=validated_claims,
             evidence=evidence,
             timings_ms=GenerationTimings(
@@ -198,26 +224,38 @@ class QuestionAnsweringService:
             }
             for quote_option in quote_options
         ]
+        output_language = "French (français)" if self._looks_french(question) else "English"
         return (
             "/no_think\n"
             "You are VeriDossier, a local regulatory evidence assistant.\n"
             "Use only the supplied evidence packet. Do not use outside knowledge.\n"
             "Use quote_options for citations. Do not create your own citation quote.\n"
-            "Return only valid JSON in exactly this shape:\n"
-            '{"answer":"Concise supported answer.","claims":[{"statement":"One supported claim.",'
-            '"chunk_id":"chunk id from evidence","quote_id":"quote id from quote_options",'
-            '"quote":"exact quote from quote_options"}]}\n'
+            "Return only one valid JSON object with exactly the keys answer and claims.\n"
             "Rules:\n"
+            "- Write the answer and claim statements in the same language as the question.\n"
+            "- Answer only what the evidence directly supports; do not guess or add outside facts.\n"
+            "- If the evidence does not directly answer the question, return an empty answer and an empty claims array.\n"
             "- Every claim must cite one supplied chunk_id.\n"
             "- Every claim must use one supplied quote_id from quote_options.\n"
-            "- Every quote must be copied exactly from quote_options.\n"
+            "- Every quote must copy exactly one complete quote option; do not shorten, extend, or paraphrase it.\n"
             "- The claim chunk_id must match the selected quote option chunk_id.\n"
-            "- If the evidence is insufficient, return {\"answer\":\"\",\"claims\":[]}.\n"
+            "- Do not use placeholder text such as example answers, example IDs, or example quotes.\n"
+            "- The answer value must directly answer the question; never output only Yes, No, Oui, or Non.\n"
             "- Keep the answer concise.\n\n"
             f"Question:\n{question}\n\n"
             f"Evidence packet:\n{json.dumps(packet, ensure_ascii=False)}\n\n"
-            f"Quote options:\n{json.dumps(quotes, ensure_ascii=False)}"
+            f"Quote options:\n{json.dumps(quotes, ensure_ascii=False)}\n\n"
+            f"Final output-language instruction: write the answer and every claim statement in {output_language}."
         )
+
+    def _looks_french(self, question: str) -> bool:
+        """Use local lexical cues to make the output language explicit to Qwen."""
+        french_cues = {
+            "avec", "chez", "comment", "dans", "dose", "est", "quelle", "quel", "quels",
+            "pour", "prévention", "quotidienne", "traitement", "patient", "hôpital",
+        }
+        terms = set(re.findall(r"[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'-]+", question.casefold()))
+        return bool(terms & french_cues) or bool(re.search(r"[àâçéèêëîïôùûüÿœæ]", question.casefold()))
 
     def _build_quote_options(
         self,
@@ -243,7 +281,7 @@ class QuestionAnsweringService:
         """Pick a compact citation candidate from one passage."""
         candidates = [
             candidate.strip()
-            for candidate in re.split(r"(?<=[.!?])\s+", passage_text)
+            for candidate in re.split(r"(?<=[.!?;])\s+", passage_text)
             if candidate.strip()
         ]
         if not candidates:
@@ -346,6 +384,71 @@ class QuestionAnsweringService:
     def _extractive_claim_statement(self, question: str) -> str:
         """Create a neutral claim statement for deterministic fallback answers."""
         return f"The retrieved evidence directly supports the question: {question}"
+
+    def _display_answer_text(self, generated_answer) -> str:
+        """Replace a one-word yes/no with its grounded claim when available."""
+        answer = generated_answer.answer.strip()
+        if generated_answer.claims:
+            without_leading_confirmation = re.sub(
+                r"^(?:yes|no|oui|non)[,:]\s*",
+                "",
+                answer,
+                count=1,
+                flags=re.IGNORECASE,
+            ).strip()
+            if without_leading_confirmation != answer:
+                return without_leading_confirmation
+            if answer.casefold() in {"yes", "no", "oui", "non"}:
+                return generated_answer.claims[0].statement.strip()
+        return answer
+
+    def _claims_have_textual_support(self, *, claims, evidence: list[EvidenceChunk]) -> bool:
+        """Require each generated claim to overlap its cited passage materially.
+
+        Exact quotes prove provenance, but they do not by themselves prove that the
+        generated statement is supported by that passage. This lightweight lexical
+        guard is intentionally conservative and local; it is a safety check, not a
+        substitute for human review or a trained entailment model.
+        """
+        passages_by_id = {chunk.chunk_id: chunk.passage_text for chunk in evidence}
+        for claim in claims:
+            passage = passages_by_id.get(claim.chunk_id)
+            if passage is None:
+                return False
+            statement_terms = self._support_terms(claim.statement)
+            passage_terms = self._support_terms(passage)
+            if not statement_terms:
+                return False
+            overlap = len(statement_terms & passage_terms) / len(statement_terms)
+            if overlap < 0.45:
+                return False
+        return True
+
+    def _support_terms(self, text: str) -> set[str]:
+        """Return simple English/French content stems for grounding checks."""
+        stop_words = {
+            "a", "an", "and", "are", "as", "at", "be", "by", "for", "from", "has", "have",
+            "how", "in", "is", "it", "of", "on", "or", "that", "the", "their", "this", "to",
+            "was", "were", "what", "when", "where", "which", "who", "with", "about", "also",
+            "au", "aux", "avec", "ce", "cette", "dans", "de", "des", "du", "elle", "en", "est",
+            "et", "le", "la", "les", "leur", "leurs", "mais", "ne", "nos", "notre", "ou", "par",
+            "pas", "pour", "quelle", "quel", "quels", "qui", "s", "sa", "se", "ses", "son", "sont",
+            "sur", "un", "une", "vos", "votre", "y",
+        }
+        terms: set[str] = set()
+        for term in re.findall(r"[A-Za-zÀ-ÿ0-9][A-Za-zÀ-ÿ0-9'-]{2,}", text.casefold()):
+            if term in stop_words:
+                continue
+            stem = term
+            for suffix in (
+                "issement", "issements", "ation", "ations", "ement", "ements",
+                "ing", "ed", "ly", "es", "s", "e",
+            ):
+                if len(stem) > len(suffix) + 3 and stem.endswith(suffix):
+                    stem = stem[: -len(suffix)]
+                    break
+            terms.add(stem)
+        return terms
 
     def _quote_supports_question(self, question: str, quote: str) -> bool:
         """Require simple term overlap before falling back to a retrieved quote."""

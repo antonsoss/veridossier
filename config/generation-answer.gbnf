@@ -1,0 +1,7 @@
+root ::= "{" "\"answer\"" ":" answer-string "," "\"claims\"" ":" claims "}"
+claims ::= "[" (claim ("," claim)*)? "]"
+claim ::= "{" "\"statement\"" ":" string "," "\"chunk_id\"" ":" string "," "\"quote_id\"" ":" string "," "\"quote\"" ":" string "}"
+answer-string ::= "\"\"" | "\"" nonspace-string " " nonspace-string (" " nonspace-string)* "\""
+nonspace-string ::= ( [^"\\\x7F\x00-\x20] | escape )+
+string ::= "\"" ( [^"\\\x7F\x00-\x1F] | escape )* "\""
+escape ::= [\\] (["\\bfnrt] | "u" [0-9a-fA-F]{4})
