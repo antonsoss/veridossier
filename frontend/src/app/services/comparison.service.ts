@@ -1,11 +1,12 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { EvidenceChunk, ValidatedClaim } from './question.service';
+import { EvidenceChunk, ResponseLanguage, ValidatedClaim } from './question.service';
 
 export interface ComparisonRequest {
   workspace_id: string;
   question: string;
+  response_language?: ResponseLanguage | null;
   agencies: string[];
   document_ids: string[];
   limit: number;
@@ -14,6 +15,7 @@ export interface ComparisonRequest {
 export interface AgencyComparison {
   agency: string;
   finding: string | null;
+  abstention_reason?: string | null;
   status: 'supported' | 'insufficient_evidence';
   citations: ValidatedClaim[];
   evidence: EvidenceChunk[];
@@ -21,6 +23,7 @@ export interface AgencyComparison {
 
 export interface ComparisonResponse {
   question: string;
+  response_language: ResponseLanguage;
   agencies: AgencyComparison[];
 }
 

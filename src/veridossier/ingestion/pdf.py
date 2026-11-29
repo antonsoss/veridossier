@@ -125,7 +125,7 @@ def calculate_sha256(pdf_bytes: bytes) -> str:
 
 
 def extract_pdf(pdf_bytes: bytes, *, file_name: str, settings: Settings) -> ExtractedPdf:
-    """Run local PaddleOCR and preserve each original page number, including blank pages."""
+    """Extract embedded text or use local OCR while preserving original page numbers."""
     with TemporaryDirectory(prefix="veridossier-ocr-") as work_dir:
         output = Path(work_dir) / "pages.json"
         try:

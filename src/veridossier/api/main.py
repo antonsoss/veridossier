@@ -23,6 +23,7 @@ from veridossier.evidence.validation import CitationValidator
 from veridossier.generation.comparisons import ComparisonService
 from veridossier.generation.questions import QuestionAnsweringService
 from veridossier.generation.qwen import GenerationUnavailableError, LocalQwenGenerator
+from veridossier.language import resolve_response_language
 from veridossier.ingestion.pdf import PdfIngestionError
 from veridossier.retrieval.service import HybridRetrievalService, RetrievalUnavailableError
 from veridossier.security.zero_egress import (
@@ -268,7 +269,12 @@ def search_evidence(search_request: SearchRequest, request: Request) -> SearchRe
 def answer_question(question_request: QuestionRequest, request: Request) -> QuestionResponse:
     """Generate a locally supported answer with validated citations."""
     try:
-        return request.app.state.question_answering_service.answer(question_request)
+        language = resolve_response_language(
+            question_request.question, question_request.response_language, request.headers.get("accept-language", "")
+        )
+        return request.app.state.question_answering_service.answer(
+            question_request.model_copy(update={"response_language": language})
+        )
     except (RetrievalUnavailableError, GenerationUnavailableError) as exc:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
 
@@ -277,7 +283,12 @@ def answer_question(question_request: QuestionRequest, request: Request) -> Ques
 def compare_agencies(comparison_request: ComparisonRequest, request: Request) -> ComparisonResponse:
     """Compare agency-specific local evidence for one question."""
     try:
-        return request.app.state.comparison_service.compare(comparison_request)
+        language = resolve_response_language(
+            comparison_request.question, comparison_request.response_language, request.headers.get("accept-language", "")
+        )
+        return request.app.state.comparison_service.compare(
+            comparison_request.model_copy(update={"response_language": language})
+        )
     except (RetrievalUnavailableError, GenerationUnavailableError) as exc:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
 

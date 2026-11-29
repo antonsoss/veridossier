@@ -20,6 +20,7 @@ describe('QuestionService', () => {
   it('posts a local question-generation request', () => {
     const response: QuestionResponse = {
       status: 'answered',
+      response_language: 'en',
       answer: 'Long-term evidence supports the proposed shelf life.',
       claims: [],
       evidence: [],
@@ -35,6 +36,7 @@ describe('QuestionService', () => {
       .ask({
         workspace_id: 'demo',
         question: 'What evidence supports the proposed shelf life?',
+        response_language: 'en',
         agency_filters: ['Health Canada'],
         document_ids: [],
         limit: 5,
@@ -45,6 +47,7 @@ describe('QuestionService', () => {
     expect(request.request.method).toBe('POST');
     expect(request.request.body.question).toBe('What evidence supports the proposed shelf life?');
     expect(request.request.body.agency_filters).toEqual(['Health Canada']);
+    expect(request.request.body.response_language).toBe('en');
     request.flush(response);
   });
 

@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from dataclasses import dataclass
 from typing import Iterable, Literal
-import re
-import unicodedata
+
+from veridossier.language import ENGLISH_WORDS, FRENCH_WORDS, normalize_language_text
 
 
 DETECTION_METHOD = "local_stopword_frequency_v1"
@@ -35,88 +36,6 @@ _FRENCH_MARKERS = (
     "renseignements sur le medicament",
 )
 
-# Function words are frequent and domain-independent, which makes them more reliable than
-# medication names or scientific terms that are often identical in English and French.
-_ENGLISH_WORDS = frozenset(
-    {
-        "an",
-        "and",
-        "are",
-        "as",
-        "at",
-        "be",
-        "been",
-        "but",
-        "by",
-        "can",
-        "for",
-        "from",
-        "has",
-        "have",
-        "if",
-        "in",
-        "into",
-        "is",
-        "it",
-        "may",
-        "not",
-        "of",
-        "should",
-        "that",
-        "the",
-        "their",
-        "these",
-        "this",
-        "to",
-        "was",
-        "were",
-        "when",
-        "which",
-        "with",
-        "you",
-        "your",
-    }
-)
-_FRENCH_WORDS = frozenset(
-    {
-        "afin",
-        "au",
-        "aux",
-        "avec",
-        "ce",
-        "ces",
-        "cette",
-        "dans",
-        "de",
-        "des",
-        "du",
-        "elle",
-        "en",
-        "est",
-        "et",
-        "etre",
-        "il",
-        "la",
-        "le",
-        "les",
-        "leur",
-        "ne",
-        "ou",
-        "par",
-        "pas",
-        "peut",
-        "pour",
-        "que",
-        "qui",
-        "sont",
-        "sur",
-        "un",
-        "une",
-        "vous",
-        "votre",
-    }
-)
-
 
 class LanguageDetectionError(ValueError):
     """Raised when extracted text cannot be classified safely as English or French."""
@@ -139,19 +58,19 @@ def detect_document_language(page_texts: Iterable[str]) -> LanguageDetection:
             "The PDF has no extractable text, so its language could not be detected."
         )
 
-    normalized = _normalize_for_detection(sample)
+    normalized = normalize_language_text(sample)
     token_counts = Counter(re.findall(r"[a-z]+", normalized))
     english_score = _language_score(
         normalized,
         token_counts,
         markers=_ENGLISH_MARKERS,
-        words=_ENGLISH_WORDS,
+        words=ENGLISH_WORDS,
     )
     french_score = _language_score(
         normalized,
         token_counts,
         markers=_FRENCH_MARKERS,
-        words=_FRENCH_WORDS,
+        words=FRENCH_WORDS,
     )
     combined_score = english_score + french_score
 
@@ -186,12 +105,6 @@ def _bounded_sample(page_texts: Iterable[str]) -> str:
         if remaining <= 0:
             break
     return "\n".join(parts)
-
-
-def _normalize_for_detection(text: str) -> str:
-    decomposed = unicodedata.normalize("NFKD", text.casefold())
-    without_accents = "".join(character for character in decomposed if not unicodedata.combining(character))
-    return re.sub(r"\s+", " ", without_accents).strip()
 
 
 def _language_score(

@@ -13,6 +13,7 @@ def test_comparison_service_answers_each_agency_separately() -> None:
         ComparisonRequest(
             workspace_id="demo",
             question="Compare stability-data expectations.",
+            response_language="fr",
             agencies=["Health Canada", "FDA"],
             document_ids=["doc-001"],
             limit=4,
@@ -25,11 +26,14 @@ def test_comparison_service_answers_each_agency_separately() -> None:
     ]
     assert question_service.requests[0].document_ids == ["doc-001"]
     assert question_service.requests[0].limit == 4
+    assert all(request.response_language == "fr" for request in question_service.requests)
     assert response.question == "Compare stability-data expectations."
     assert response.agencies[0].status == "supported"
-    assert response.agencies[0].finding == "Supported finding for Health Canada."
+    assert response.agencies[0].finding == "Conclusion étayée pour Santé Canada."
     assert response.agencies[1].status == "insufficient_evidence"
     assert response.agencies[1].finding is None
+    assert response.agencies[1].abstention_reason == "Preuves insuffisantes."
+    assert response.response_language == "fr"
 
 
 class FakeQuestionAnsweringService:
@@ -41,11 +45,8 @@ class FakeQuestionAnsweringService:
         is_supported = request.agency_filters == ["Health Canada"]
         return QuestionResponse(
             status="answered" if is_supported else "insufficient_evidence",
-            answer=(
-                f"Supported finding for {request.agency_filters[0]}."
-                if is_supported
-                else "Insufficient evidence."
-            ),
+            response_language=request.response_language,
+            answer="Conclusion étayée pour Santé Canada." if is_supported else "Preuves insuffisantes.",
             claims=[],
             evidence=[],
             timings_ms=GenerationTimings(

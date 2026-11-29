@@ -39,13 +39,50 @@ def _block_network(event: str, args: tuple) -> None:
         raise OSError("DNS lookups are disabled during PaddleOCR ingestion.")
 
 
-def recognize_pdf(pdf_bytes: bytes, model_dir: Path) -> dict:
-    """Render one page at a time and return OCR text in PDF page order."""
-    if any(not (model_dir / name / file).is_file() for name in MODEL_REVISIONS for file in MODEL_FILES):
-        return {"error": "The local PaddleOCR models are missing. Follow the OCR setup in README.md."}
-
+def _embedded_page_text(page) -> str | None:
+    """Return usable text or a blank page, or request OCR for the visible page."""
     import pypdfium2 as pdfium
+
+    try:
+        if next(page.get_objects(), None) is None:
+            return ""
+        # A selectable header can share a page with a scanned table or diagram.
+        if next(page.get_objects(filter=[pdfium.raw.FPDF_PAGEOBJ_IMAGE]), None) is not None:
+            return None
+        text_page = page.get_textpage()
+        try:
+            text = text_page.get_text_bounded(errors="replace")
+        finally:
+            text_page.close()
+    except pdfium.PdfiumError:
+        return None
+    if "\ufffd" in text or not any(char.isalnum() for char in text):
+        return None
+    return text
+
+
+def _load_ocr(model_dir: Path):
     from paddleocr import PaddleOCR
+
+    return PaddleOCR(
+        text_detection_model_name=DETECTOR,
+        text_detection_model_dir=str(model_dir / DETECTOR),
+        text_recognition_model_name=RECOGNIZER,
+        text_recognition_model_dir=str(model_dir / RECOGNIZER),
+        use_doc_orientation_classify=False,
+        use_doc_unwarping=False,
+        use_textline_orientation=False,
+        text_det_limit_type="max",
+        text_det_limit_side_len=PAGE_MAX_PIXELS_PER_SIDE,
+        device="cpu",
+        enable_mkldnn=False,
+        cpu_threads=4,
+    )
+
+
+def recognize_pdf(pdf_bytes: bytes, model_dir: Path) -> dict:
+    """Extract text and OCR mixed or scanned pages, preserving PDF page order."""
+    import pypdfium2 as pdfium
 
     try:
         document = pdfium.PdfDocument(pdf_bytes, password="")
@@ -53,24 +90,22 @@ def recognize_pdf(pdf_bytes: bytes, model_dir: Path) -> dict:
         return {"error": "The uploaded PDF could not be read."}
 
     with document:
-        ocr = PaddleOCR(
-            text_detection_model_name=DETECTOR,
-            text_detection_model_dir=str(model_dir / DETECTOR),
-            text_recognition_model_name=RECOGNIZER,
-            text_recognition_model_dir=str(model_dir / RECOGNIZER),
-            use_doc_orientation_classify=False,
-            use_doc_unwarping=False,
-            use_textline_orientation=False,
-            text_det_limit_type="max",
-            text_det_limit_side_len=PAGE_MAX_PIXELS_PER_SIDE,
-            device="cpu",
-            enable_mkldnn=False,
-            cpu_threads=4,
-        )
+        ocr = None
         pages = []
         for index in range(len(document)):
             page = document[index]
             try:
+                text = _embedded_page_text(page)
+                if text is not None:
+                    pages.append(text)
+                    continue
+                if ocr is None:
+                    if any(
+                        not (model_dir / name / filename).is_file()
+                        for name in MODEL_REVISIONS for filename in MODEL_FILES
+                    ):
+                        return {"error": "The local PaddleOCR models are missing. Follow the OCR setup in README.md."}
+                    ocr = _load_ocr(model_dir)
                 scale = min(3.0, PAGE_MAX_PIXELS_PER_SIDE / max(page.get_size()))
                 bitmap = page.render(scale=scale, force_bitmap_format=pdfium.raw.FPDFBitmap_BGR)
                 try:

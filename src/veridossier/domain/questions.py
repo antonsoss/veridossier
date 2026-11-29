@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator
 
 from veridossier.domain.evidence import EvidenceChunk
+from veridossier.language import LanguageCode
 
 
 QuestionStatus = Literal["answered", "insufficient_evidence"]
@@ -15,6 +16,7 @@ class QuestionRequest(BaseModel):
 
     workspace_id: str = Field(min_length=1, max_length=120)
     question: str = Field(min_length=1, max_length=2_000)
+    response_language: LanguageCode | None = None
     agency_filters: list[str] = Field(default_factory=list)
     document_ids: list[str] = Field(default_factory=list)
     limit: int = Field(default=5, ge=1, le=5)
@@ -59,6 +61,7 @@ class QuestionResponse(BaseModel):
     """Supported answer or abstention returned to Angular."""
 
     status: QuestionStatus
+    response_language: LanguageCode = "en"
     answer: str
     claims: list[ValidatedClaim] = Field(default_factory=list)
     evidence: list[EvidenceChunk] = Field(default_factory=list)

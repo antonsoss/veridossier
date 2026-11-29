@@ -20,6 +20,7 @@ describe('ComparisonService', () => {
   it('posts a cross-agency comparison request', () => {
     const response: ComparisonResponse = {
       question: 'Compare stability expectations.',
+      response_language: 'en',
       agencies: [
         {
           agency: 'Health Canada',

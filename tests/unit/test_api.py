@@ -2,6 +2,7 @@
 
 from datetime import UTC, date, datetime
 
+import pytest
 from fastapi.testclient import TestClient
 
 from veridossier.api.main import app
@@ -280,6 +281,7 @@ def test_answer_question_returns_validated_local_answer(monkeypatch) -> None:
         client.app.state.question_answering_service = FakeQuestionAnsweringService()
         response = client.post(
             "/api/questions",
+            headers={"Accept-Language": "fr-CA"},
             json={
                 "workspace_id": "demo",
                 "question": "What evidence supports the proposed shelf life?",
@@ -291,8 +293,32 @@ def test_answer_question_returns_validated_local_answer(monkeypatch) -> None:
 
     assert response.status_code == 200
     assert captured["request"].question == "What evidence supports the proposed shelf life?"
+    assert captured["request"].response_language == "en"
     assert response.json()["status"] == "answered"
     assert response.json()["claims"][0]["page_number"] == 1
+
+
+@pytest.mark.parametrize(("browser", "expected", "start"), [
+    ("fr-CA,en;q=0.8", "fr", "Je n’ai trouvé"),
+    ("en-CA,fr;q=0.8", "en", "I could not retrieve"),
+])
+def test_ask_and_compare_localize_an_ambiguous_question(monkeypatch, browser, expected, start):
+    _stub_database(monkeypatch)
+    monkeypatch.setattr(
+        HybridRetrievalService, "search",
+        lambda self, request: SearchResponse(workspace_id=request.workspace_id, query=request.query, results=[]),
+    )
+    headers = {"Accept-Language": browser}
+    body = {"workspace_id": "demo", "question": "Dose?"}
+    with TestClient(app) as client:
+        ask = client.post("/api/questions", headers=headers, json=body)
+        compare = client.post("/api/comparisons", headers=headers, json={**body, "agencies": ["Health Canada"]})
+
+    assert ask.status_code == compare.status_code == 200
+    assert ask.json()["response_language"] == compare.json()["response_language"] == expected
+    assert ask.json()["status"] == "insufficient_evidence"
+    assert ask.json()["answer"].startswith(start)
+    assert compare.json()["agencies"][0]["abstention_reason"] == ask.json()["answer"]
 
 
 def test_compare_agencies_returns_one_row_per_requested_agency(monkeypatch) -> None:

@@ -5,6 +5,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { AgencyComparison, ComparisonService } from '../services/comparison.service';
+import { ResponseLanguage } from '../services/question.service';
+import { answerLabels } from './answer-labels';
 
 @Component({
   selector: 'app-compare-page',
@@ -28,6 +30,15 @@ import { AgencyComparison, ComparisonService } from '../services/comparison.serv
           formControlName="question"
           placeholder="Compare stability-data expectations."
         ></textarea>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Answer language / Langue de réponse</mat-label>
+        <select matNativeControl formControlName="responseLanguage">
+          <option [ngValue]="null">Auto / Automatique</option>
+          <option value="en" lang="en">English</option>
+          <option value="fr" lang="fr">Français</option>
+        </select>
       </mat-form-field>
 
       <fieldset class="agency-filter">
@@ -94,20 +105,25 @@ import { AgencyComparison, ComparisonService } from '../services/comparison.serv
     }
 
     @if (comparisonRows().length) {
-      <section class="comparison-card" aria-label="Agency comparison results">
+      @let labels = answerLabels[resultLanguage()];
+      <section
+        class="comparison-card"
+        [attr.lang]="resultLanguage()"
+        [attr.aria-label]="labels.comparison"
+      >
         <div class="comparison-header">
           <div>
-            <p class="eyebrow">Comparison result</p>
-            <h2>{{ currentQuestion() }}</h2>
+            <p class="eyebrow">{{ labels.comparison }}</p>
+            <h2 lang="">{{ currentQuestion() }}</h2>
           </div>
-          <span>{{ supportedCount() }} supported</span>
+          <span>{{ labels.supportedCount }} ({{ supportedCount() }})</span>
         </div>
 
-        <div class="comparison-table" role="table" aria-label="Cross-agency comparison table">
+        <div class="comparison-table" role="table" [attr.aria-label]="labels.comparison">
           <div class="comparison-row table-heading" role="row">
-            <span role="columnheader">Agency</span>
-            <span role="columnheader">Status</span>
-            <span role="columnheader">Finding</span>
+            <span role="columnheader">{{ labels.agency }}</span>
+            <span role="columnheader">{{ labels.status }}</span>
+            <span role="columnheader">{{ labels.finding }}</span>
             <span role="columnheader">Citations</span>
           </div>
 
@@ -123,7 +139,7 @@ import { AgencyComparison, ComparisonService } from '../services/comparison.serv
 
               <div role="cell">
                 <span class="status-pill" [class.warning]="row.status === 'insufficient_evidence'">
-                  {{ statusLabel(row.status) }}
+                  {{ row.status === 'supported' ? labels.supported : labels.insufficient }}
                 </span>
               </div>
 
@@ -131,7 +147,7 @@ import { AgencyComparison, ComparisonService } from '../services/comparison.serv
                 @if (row.finding) {
                   <p class="finding">{{ row.finding }}</p>
                 } @else {
-                  <p class="missing-copy">No validated evidence found for this agency.</p>
+                  <p class="missing-copy">{{ row.abstention_reason || labels.noFinding }}</p>
                 }
               </div>
 
@@ -145,13 +161,13 @@ import { AgencyComparison, ComparisonService } from '../services/comparison.serv
                     }
                   </div>
                 } @else {
-                  <span class="missing-copy">No citation</span>
+                  <span class="missing-copy">{{ labels.noCitation }}</span>
                 }
               </div>
 
               <details class="evidence-details">
                 <summary>
-                  Evidence excerpts
+                  {{ labels.evidence }}
                   <span>{{ row.evidence.length }} passages</span>
                 </summary>
                 @if (row.evidence.length) {
@@ -162,12 +178,12 @@ import { AgencyComparison, ComparisonService } from '../services/comparison.serv
                         <p class="evidence-meta">
                           {{ chunk.agency }} · Page {{ chunk.page_number }}
                         </p>
-                        <p>{{ chunk.passage_text }}</p>
+                        <p [attr.lang]="chunk.language">{{ chunk.passage_text }}</p>
                       </article>
                     }
                   </div>
                 } @else {
-                  <p class="missing-copy">No evidence passages were retrieved for this agency.</p>
+                  <p class="missing-copy">{{ labels.noPassages }}</p>
                 }
               </details>
             </article>
@@ -180,6 +196,7 @@ import { AgencyComparison, ComparisonService } from '../services/comparison.serv
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ComparePage {
+  protected readonly answerLabels = answerLabels;
   private readonly comparisonService = inject(ComparisonService);
   private readonly formBuilder = inject(FormBuilder);
 
@@ -187,11 +204,13 @@ export class ComparePage {
   protected readonly selectedAgencies = signal<string[]>(['Health Canada', 'FDA', 'EMA']);
   protected readonly comparisonRows = signal<AgencyComparison[]>([]);
   protected readonly currentQuestion = signal('');
+  protected readonly resultLanguage = signal<ResponseLanguage>('en');
   protected readonly isComparing = signal(false);
   protected readonly hasCompared = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly comparisonForm = this.formBuilder.group({
     question: ['', [Validators.required, Validators.minLength(3)]],
+    responseLanguage: this.formBuilder.control<ResponseLanguage | null>(null),
   });
 
   protected toggleAgency(agency: string, checked: boolean): void {
@@ -225,6 +244,7 @@ export class ComparePage {
       .compare({
         workspace_id: 'demo',
         question,
+        response_language: this.comparisonForm.controls.responseLanguage.value,
         agencies: this.selectedAgencies(),
         document_ids: [],
         limit: 5,
@@ -232,6 +252,7 @@ export class ComparePage {
       .subscribe({
         next: (response) => {
           this.currentQuestion.set(response.question);
+          this.resultLanguage.set(response.response_language);
           this.comparisonRows.set(response.agencies);
           this.isComparing.set(false);
         },
@@ -244,10 +265,6 @@ export class ComparePage {
 
   protected supportedCount(): number {
     return this.comparisonRows().filter((row) => row.status === 'supported').length;
-  }
-
-  protected statusLabel(status: AgencyComparison['status']): string {
-    return status === 'supported' ? 'Supported' : 'Insufficient evidence';
   }
 
   private readErrorMessage(error: HttpErrorResponse): string {

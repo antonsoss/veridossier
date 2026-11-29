@@ -2,9 +2,12 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
+export type ResponseLanguage = 'en' | 'fr';
+
 export interface QuestionRequest {
   workspace_id: string;
   question: string;
+  response_language?: ResponseLanguage | null;
   agency_filters: string[];
   document_ids: string[];
   limit: number;
@@ -41,6 +44,7 @@ export interface GenerationTimings {
 
 export interface QuestionResponse {
   status: 'answered' | 'insufficient_evidence';
+  response_language: ResponseLanguage;
   answer: string;
   claims: ValidatedClaim[];
   evidence: EvidenceChunk[];

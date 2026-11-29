@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from veridossier.domain.evidence import EvidenceChunk
 from veridossier.domain.questions import ValidatedClaim
+from veridossier.language import LanguageCode
 
 
 ComparisonStatus = Literal["supported", "insufficient_evidence"]
@@ -16,6 +17,7 @@ class ComparisonRequest(BaseModel):
 
     workspace_id: str = Field(default="demo", min_length=1, max_length=120)
     question: str = Field(min_length=1, max_length=2_000)
+    response_language: LanguageCode | None = None
     agencies: list[str] = Field(default_factory=lambda: ["Health Canada", "FDA", "EMA"], min_length=1)
     document_ids: list[str] = Field(default_factory=list)
     limit: int = Field(default=5, ge=1, le=5)
@@ -51,6 +53,7 @@ class AgencyComparison(BaseModel):
 
     agency: str
     finding: str | None
+    abstention_reason: str | None = None
     status: ComparisonStatus
     citations: list[ValidatedClaim] = Field(default_factory=list)
     evidence: list[EvidenceChunk] = Field(default_factory=list)
@@ -60,4 +63,5 @@ class ComparisonResponse(BaseModel):
     """Structured cross-agency comparison response."""
 
     question: str
+    response_language: LanguageCode = "en"
     agencies: list[AgencyComparison]

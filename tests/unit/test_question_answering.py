@@ -1,11 +1,14 @@
 """Tests for the local question-answering workflow."""
 
+import pytest
+
 from veridossier.domain.evidence import EvidenceChunk
 from veridossier.domain.questions import GeneratedClaim, QuestionRequest, ValidatedClaim
 from veridossier.domain.search import SearchResponse, SearchResult
 from veridossier.evidence.validation import CitationValidationError
 from veridossier.generation.questions import NO_RETRIEVED_EVIDENCE_MESSAGE, QuestionAnsweringService
 from veridossier.generation.qwen import GeneratedAnswer
+from veridossier.language import resolve_response_language
 from veridossier.settings import Settings
 
 
@@ -22,6 +25,80 @@ def test_question_answering_explains_when_no_evidence_is_retrieved() -> None:
     assert response.status == "insufficient_evidence"
     assert response.answer == NO_RETRIEVED_EVIDENCE_MESSAGE
     assert response.evidence == []
+
+
+@pytest.mark.parametrize(("question", "requested", "browser", "expected"), [
+    ("Dose?", None, "fr-CA, en;q=0.8", "fr"),
+    ("Dose?", None, "fr;q=0.5, en-CA;q=0.9", "en"),
+    ("Dosage?", None, "fr-CA", "fr"),
+    ("Patient?", None, "de, fr;q=bad, en;q=0, fr-CA;q=0.7", "fr"),
+    ("What dose?", None, "fr-CA", "en"),
+    ("Quelle dose ?", None, "en-CA", "fr"),
+    ("Quelle dose ?", "en", "fr-CA", "en"),
+    ("What dose?", "fr", "en-CA", "fr"),
+])
+def test_language_precedence(question, requested, browser, expected):
+    assert resolve_response_language(question, requested, browser) == expected
+
+
+@pytest.mark.parametrize(("question", "language", "prompt_language"), [
+    ("What is the maximum daily dose for this patient in Québec?", "en", "English"),
+    ("What is the exact genetic cause of the patient’s allergy?", "en", "English"),
+    ("Quelle est la dose maximale pour ce patient ?", "fr", "French (français)"),
+    ("Qu'indique le document sur la posologie ?", "fr", "French (français)"),
+])
+def test_prompt_and_model_abstention_follow_question_language(question, language, prompt_language):
+    generator = FakeGenerator(answer=GeneratedAnswer(answer="No evidence.", claims=[]))
+    service = QuestionAnsweringService(
+        retrieval_service=FakeRetrievalService(results=[_search_result()]),
+        generator=generator, citation_validator=FakeCitationValidator(), settings=Settings(),
+    )
+    response = service.answer(QuestionRequest(workspace_id="demo", question=question))
+    assert f"every claim statement in {prompt_language}." in generator.prompt
+    assert response.status == "insufficient_evidence"
+    assert response.response_language == language
+    assert response.answer.startswith("Les éléments" if language == "fr" else "I do not have")
+
+
+@pytest.mark.parametrize(("language", "message"), [
+    ("en", "I could not retrieve"), ("fr", "Je n’ai trouvé"),
+])
+def test_ambiguous_question_without_evidence_honours_preference(language, message):
+    service = QuestionAnsweringService(
+        retrieval_service=FakeRetrievalService(results=[]), generator=FakeGenerator(),
+        citation_validator=FakeCitationValidator(), settings=Settings(),
+    )
+    response = service.answer(QuestionRequest(workspace_id="demo", question="Dose?", response_language=language))
+    assert response.status == "insufficient_evidence"
+    assert response.response_language == language
+    assert response.answer.startswith(message)
+
+
+@pytest.mark.parametrize(("language", "refusal", "quote_intro", "statement_intro"), [
+    ("en", "I retrieved local evidence", "The strongest retrieved evidence", "The quotation"),
+    ("fr", "J’ai trouvé des passages", "Selon le passage", "La citation"),
+])
+def test_citation_failure_and_extractive_fallback_honour_preference(language, refusal, quote_intro, statement_intro):
+    result = _search_result()
+    generator = FakeGenerator(answer=GeneratedAnswer(
+        answer="A claim.", claims=[GeneratedClaim(statement="A claim.", chunk_id=result.chunk_id, quote="invalid")],
+    ))
+    request = QuestionRequest(workspace_id="demo", question="What is supported?", response_language=language)
+    for fail_after in (1, 2):
+        service = QuestionAnsweringService(
+            retrieval_service=FakeRetrievalService(results=[result]), generator=generator,
+            citation_validator=FakeCitationValidator(should_fail=True, fail_after=fail_after), settings=Settings(),
+        )
+        response = service.answer(request)
+        if fail_after == 1:
+            assert response.status == "answered"
+            assert response.answer.startswith(quote_intro)
+            assert response.claims[0].statement.startswith(statement_intro)
+            assert response.claims[0].quote == result.passage_text
+            assert result.passage_text in response.answer
+        else:
+            assert response.status == "insufficient_evidence"
+            assert response.answer.startswith(refusal)
 
 
 def test_question_answering_falls_back_to_an_exact_quote_when_validation_fails() -> None:
@@ -116,6 +193,25 @@ def test_question_answering_falls_back_when_model_returns_empty_answer() -> None
 
     assert response.status == "answered"
     assert response.claims[0].quote == "Long-term stability evidence should support the proposed shelf life."
+
+
+@pytest.mark.parametrize(("question", "passage", "language"), [
+    ("What colour is used for the boxes?", "The report is for the inspectors.", "en"),
+    ("Quelle couleur est utilisée pour les boîtes ?", "Le rapport est pour les inspecteurs.", "fr"),
+])
+def test_fallback_abstains_when_only_function_words_match(question, passage, language):
+    result = _search_result().model_copy(update={"passage_text": passage, "language": language})
+    service = QuestionAnsweringService(
+        retrieval_service=FakeRetrievalService(results=[result]),
+        generator=FakeGenerator(answer=GeneratedAnswer(answer="", claims=[])),
+        citation_validator=FakeCitationValidator(),
+        settings=Settings(),
+    )
+
+    response = service.answer(QuestionRequest(workspace_id="demo", question=question))
+    assert response.response_language == language
+    assert response.status == "insufficient_evidence"
+    assert response.claims == []
 
 
 def test_question_answering_preserves_nonempty_model_abstention() -> None:

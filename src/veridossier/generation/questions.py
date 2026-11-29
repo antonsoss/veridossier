@@ -12,6 +12,7 @@ from veridossier.domain.questions import GeneratedClaim, GenerationTimings, Ques
 from veridossier.domain.search import SearchRequest
 from veridossier.evidence.validation import CitationValidationError, CitationValidator
 from veridossier.generation.qwen import LocalQwenGenerator
+from veridossier.language import ENGLISH_WORDS, FRENCH_WORDS, LanguageCode, resolve_response_language
 from veridossier.retrieval.service import HybridRetrievalService
 from veridossier.settings import Settings
 
@@ -25,6 +26,41 @@ NO_RETRIEVED_EVIDENCE_MESSAGE = (
 CITATION_VALIDATION_FAILED_MESSAGE = (
     "I retrieved local evidence, but the generated answer did not pass citation validation."
 )
+
+_QUESTION_STOP_WORDS = ENGLISH_WORDS | FRENCH_WORDS | frozenset(
+    "who what where why how does do did which quel quelle quels quelles quand "
+    "pourquoi comment combien doit doivent mais".split()
+)
+
+
+@dataclass(frozen=True)
+class AnswerWording:
+    prompt_language: str
+    no_evidence: str
+    insufficient: str
+    invalid_citations: str
+    extractive_answer: str
+    extractive_claim: str
+
+
+ANSWER_WORDING = {
+    "en": AnswerWording(
+        prompt_language="English",
+        no_evidence=NO_RETRIEVED_EVIDENCE_MESSAGE,
+        insufficient=INSUFFICIENT_EVIDENCE_MESSAGE,
+        invalid_citations=CITATION_VALIDATION_FAILED_MESSAGE,
+        extractive_answer='The strongest retrieved evidence states: "{quote}"',
+        extractive_claim="The quotation comes from the selected documents.",
+    ),
+    "fr": AnswerWording(
+        prompt_language="French (français)",
+        no_evidence="Je n’ai trouvé aucun passage pertinent dans les documents sélectionnés pour répondre à cette question.",
+        insufficient="Les éléments de preuve validés dans les documents sélectionnés ne suffisent pas pour répondre à cette question.",
+        invalid_citations="J’ai trouvé des passages pertinents, mais les citations de la réponse générée n’ont pas pu être validées.",
+        extractive_answer="Selon le passage le plus pertinent, « {quote} »",
+        extractive_claim="La citation provient des documents sélectionnés.",
+    ),
+}
 
 
 @dataclass(frozen=True)
@@ -55,6 +91,8 @@ class QuestionAnsweringService:
     def answer(self, request: QuestionRequest) -> QuestionResponse:
         """Retrieve evidence, run local Qwen, and return a supported answer or abstention."""
         started_at = perf_counter()
+        language = resolve_response_language(request.question, request.response_language)
+        wording = ANSWER_WORDING[language]
 
         retrieval_started_at = perf_counter()
         search_response = self._retrieval_service.search(
@@ -75,13 +113,14 @@ class QuestionAnsweringService:
                 generation_ms=0,
                 validation_ms=0,
                 total_started_at=started_at,
-                message=NO_RETRIEVED_EVIDENCE_MESSAGE,
+                language=language,
+                message=wording.no_evidence,
             )
 
         generation_started_at = perf_counter()
         quote_options = self._build_quote_options(request.question, evidence)
         generated_answer = self._generator.generate(
-            self._build_prompt(request.question, evidence, quote_options)
+            self._build_prompt(request.question, evidence, quote_options, language)
         )
         generation_ms = self._elapsed_ms(generation_started_at)
 
@@ -95,6 +134,8 @@ class QuestionAnsweringService:
                 generation_ms=generation_ms,
                 validation_ms=0,
                 total_started_at=started_at,
+                language=language,
+                message=wording.insufficient,
             )
 
         validation_started_at = perf_counter()
@@ -111,6 +152,7 @@ class QuestionAnsweringService:
             validation_ms = self._elapsed_ms(validation_started_at)
             fallback_response = self._extractive_fallback_response(
                 question=request.question,
+                language=language,
                 evidence=evidence,
                 quote_options=quote_options,
                 retrieval_ms=retrieval_ms,
@@ -128,7 +170,8 @@ class QuestionAnsweringService:
                 generation_ms=generation_ms,
                 validation_ms=validation_ms,
                 total_started_at=started_at,
-                message=CITATION_VALIDATION_FAILED_MESSAGE,
+                language=language,
+                message=wording.invalid_citations,
             )
 
         validation_ms = self._elapsed_ms(validation_started_at)
@@ -142,13 +185,15 @@ class QuestionAnsweringService:
                 generation_ms=generation_ms,
                 validation_ms=validation_ms,
                 total_started_at=started_at,
-                message=CITATION_VALIDATION_FAILED_MESSAGE,
+                language=language,
+                message=wording.invalid_citations,
             )
 
         answer_text = self._display_answer_text(generated_answer)
         if not answer_text:
             fallback_response = self._extractive_fallback_response(
                 question=request.question,
+                language=language,
                 evidence=evidence,
                 quote_options=quote_options,
                 retrieval_ms=retrieval_ms,
@@ -166,11 +211,13 @@ class QuestionAnsweringService:
                 generation_ms=generation_ms,
                 validation_ms=validation_ms,
                 total_started_at=started_at,
-                message=INSUFFICIENT_EVIDENCE_MESSAGE,
+                language=language,
+                message=wording.insufficient,
             )
 
         return QuestionResponse(
             status="answered",
+            response_language=language,
             answer=answer_text,
             claims=validated_claims,
             evidence=evidence,
@@ -205,6 +252,7 @@ class QuestionAnsweringService:
         question: str,
         evidence: list[EvidenceChunk],
         quote_options: list[QuoteOption],
+        language: LanguageCode,
     ) -> str:
         packet = [
             {
@@ -224,7 +272,7 @@ class QuestionAnsweringService:
             }
             for quote_option in quote_options
         ]
-        output_language = "French (français)" if self._looks_french(question) else "English"
+        output_language = ANSWER_WORDING[language].prompt_language
         return (
             "/no_think\n"
             "You are VeriDossier, a local regulatory evidence assistant.\n"
@@ -232,7 +280,7 @@ class QuestionAnsweringService:
             "Use quote_options for citations. Do not create your own citation quote.\n"
             "Return only one valid JSON object with exactly the keys answer and claims.\n"
             "Rules:\n"
-            "- Write the answer and claim statements in the same language as the question.\n"
+            f"- Write the answer and claim statements in {output_language}.\n"
             "- Answer only what the evidence directly supports; do not guess or add outside facts.\n"
             "- If the evidence does not directly answer the question, return an empty answer and an empty claims array.\n"
             "- Every claim must cite one supplied chunk_id.\n"
@@ -247,15 +295,6 @@ class QuestionAnsweringService:
             f"Quote options:\n{json.dumps(quotes, ensure_ascii=False)}\n\n"
             f"Final output-language instruction: write the answer and every claim statement in {output_language}."
         )
-
-    def _looks_french(self, question: str) -> bool:
-        """Use local lexical cues to make the output language explicit to Qwen."""
-        french_cues = {
-            "avec", "chez", "comment", "dans", "dose", "est", "quelle", "quel", "quels",
-            "pour", "prévention", "quotidienne", "traitement", "patient", "hôpital",
-        }
-        terms = set(re.findall(r"[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'-]+", question.casefold()))
-        return bool(terms & french_cues) or bool(re.search(r"[àâçéèêëîïôùûüÿœæ]", question.casefold()))
 
     def _build_quote_options(
         self,
@@ -301,11 +340,10 @@ class QuestionAnsweringService:
 
     def _important_terms(self, question: str) -> set[str]:
         """Return simple lexical hints for selecting readable quote options."""
-        stop_words = {"the", "and", "for", "with", "who", "what", "when", "where", "why", "how", "is", "are"}
         return {
             term
             for term in re.findall(r"[A-Za-zÀ-ÿ0-9][A-Za-zÀ-ÿ0-9'-]{2,}", question.casefold())
-            if term not in stop_words
+            if term not in _QUESTION_STOP_WORDS
         }
 
     def _claims_with_authoritative_quote_options(
@@ -336,6 +374,7 @@ class QuestionAnsweringService:
         self,
         *,
         question: str,
+        language: LanguageCode,
         evidence: list[EvidenceChunk],
         quote_options: list[QuoteOption],
         retrieval_ms: int,
@@ -356,7 +395,7 @@ class QuestionAnsweringService:
             validated_claims = self._citation_validator.validate(
                 claims=[
                     GeneratedClaim(
-                        statement=self._extractive_claim_statement(question),
+                        statement=ANSWER_WORDING[language].extractive_claim,
                         chunk_id=quote_option.chunk_id,
                         quote_id=quote_option.quote_id,
                         quote=quote_option.quote,
@@ -370,7 +409,8 @@ class QuestionAnsweringService:
 
         return QuestionResponse(
             status="answered",
-            answer=f'The strongest retrieved evidence states: "{quote_option.quote}"',
+            response_language=language,
+            answer=ANSWER_WORDING[language].extractive_answer.format(quote=quote_option.quote),
             claims=validated_claims,
             evidence=evidence,
             timings_ms=GenerationTimings(
@@ -380,10 +420,6 @@ class QuestionAnsweringService:
                 total_ms=self._elapsed_ms(total_started_at),
             ),
         )
-
-    def _extractive_claim_statement(self, question: str) -> str:
-        """Create a neutral claim statement for deterministic fallback answers."""
-        return f"The retrieved evidence directly supports the question: {question}"
 
     def _display_answer_text(self, generated_answer) -> str:
         """Replace a one-word yes/no with its grounded claim when available."""
@@ -477,10 +513,12 @@ class QuestionAnsweringService:
         generation_ms: int,
         validation_ms: int,
         total_started_at: float,
-        message: str = INSUFFICIENT_EVIDENCE_MESSAGE,
+        language: LanguageCode,
+        message: str,
     ) -> QuestionResponse:
         return QuestionResponse(
             status="insufficient_evidence",
+            response_language=language,
             answer=message,
             claims=[],
             evidence=evidence,

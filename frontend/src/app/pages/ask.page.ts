@@ -4,8 +4,9 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { answerLabels } from './answer-labels';
 import { DocumentService, DocumentSummary } from '../services/document.service';
-import { QuestionResponse, QuestionService } from '../services/question.service';
+import { QuestionResponse, QuestionService, ResponseLanguage } from '../services/question.service';
 
 @Component({
   selector: 'app-ask-page',
@@ -29,6 +30,15 @@ import { QuestionResponse, QuestionService } from '../services/question.service'
           formControlName="question"
           placeholder="What evidence supports the proposed shelf life?"
         ></textarea>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Answer language / Langue de réponse</mat-label>
+        <select matNativeControl formControlName="responseLanguage">
+          <option [ngValue]="null">Auto / Automatique</option>
+          <option value="en" lang="en">English</option>
+          <option value="fr" lang="fr">Français</option>
+        </select>
       </mat-form-field>
 
       <section class="filter-grid" aria-label="Question filters">
@@ -84,26 +94,26 @@ import { QuestionResponse, QuestionService } from '../services/question.service'
     </form>
 
     @if (answer(); as response) {
+      @let labels = answerLabels[response.response_language];
       <section
         class="answer-panel"
+        [attr.lang]="response.response_language"
         [class.insufficient]="response.status === 'insufficient_evidence'"
       >
         <div class="answer-heading">
           <div>
-            <p class="eyebrow">Answer status</p>
-            <h2>
-              {{ response.status === 'answered' ? 'Supported answer' : 'Insufficient evidence' }}
-            </h2>
+            <p class="eyebrow">{{ labels.answerStatus }}</p>
+            <h2>{{ response.status === 'answered' ? labels.answered : labels.insufficient }}</h2>
           </div>
           <span class="status-pill" [class.warning]="response.status === 'insufficient_evidence'">
-            {{ response.status }}
+            {{ labels.name }}
           </span>
         </div>
 
         <p class="answer-text">{{ response.answer }}</p>
 
         @if (response.claims.length) {
-          <div class="claim-stack" aria-label="Validated claims">
+          <div class="claim-stack" [attr.aria-label]="labels.claims">
             @for (claim of response.claims; track claim.chunk_id + claim.statement) {
               <article class="claim-card">
                 <p>{{ claim.statement }}</p>
@@ -113,7 +123,9 @@ import { QuestionResponse, QuestionService } from '../services/question.service'
                   >
                   <span class="citation-chip">{{ claim.agency }}</span>
                 </div>
-                <blockquote>{{ claim.quote }}</blockquote>
+                <blockquote [attr.lang]="quoteLanguage(response, claim.chunk_id)">
+                  {{ claim.quote }}
+                </blockquote>
               </article>
             }
           </div>
@@ -121,11 +133,11 @@ import { QuestionResponse, QuestionService } from '../services/question.service'
 
         <dl class="timing-grid">
           <div>
-            <dt>Retrieval</dt>
+            <dt>{{ labels.retrieval }}</dt>
             <dd>{{ response.timings_ms.retrieval_ms }} ms</dd>
           </div>
           <div>
-            <dt>Generation</dt>
+            <dt>{{ labels.generation }}</dt>
             <dd>{{ response.timings_ms.generation_ms }} ms</dd>
           </div>
           <div>
@@ -139,15 +151,15 @@ import { QuestionResponse, QuestionService } from '../services/question.service'
         </dl>
 
         @if (response.evidence.length) {
-          <section class="evidence-section" aria-label="Evidence excerpts">
-            <h2>Evidence excerpts</h2>
+          <section class="evidence-section" [attr.aria-label]="labels.evidence">
+            <h2>{{ labels.evidence }}</h2>
             @for (chunk of response.evidence; track chunk.chunk_id) {
               <details class="evidence-details">
                 <summary>
                   <span>{{ chunk.document_title }}</span>
                   <span>{{ chunk.agency }} · Page {{ chunk.page_number }}</span>
                 </summary>
-                <p>{{ chunk.passage_text }}</p>
+                <p [attr.lang]="chunk.language">{{ chunk.passage_text }}</p>
               </details>
             }
           </section>
@@ -159,6 +171,7 @@ import { QuestionResponse, QuestionService } from '../services/question.service'
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AskPage implements OnInit {
+  protected readonly answerLabels = answerLabels;
   private readonly documentService = inject(DocumentService);
   private readonly formBuilder = inject(FormBuilder);
   private readonly questionService = inject(QuestionService);
@@ -172,7 +185,12 @@ export class AskPage implements OnInit {
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly questionForm = this.formBuilder.group({
     question: ['', [Validators.required, Validators.minLength(3)]],
+    responseLanguage: this.formBuilder.control<ResponseLanguage | null>(null),
   });
+
+  protected quoteLanguage(response: QuestionResponse, chunkId: string): string {
+    return response.evidence.find((chunk) => chunk.chunk_id === chunkId)?.language ?? '';
+  }
 
   ngOnInit(): void {
     this.documentService
@@ -202,6 +220,7 @@ export class AskPage implements OnInit {
       .ask({
         workspace_id: 'demo',
         question,
+        response_language: this.questionForm.controls.responseLanguage.value,
         agency_filters: this.selectedAgencies(),
         document_ids: this.selectedDocumentIds(),
         limit: 5,
