@@ -17,6 +17,7 @@
   display: flex;
   box-sizing: border-box;
   height: 100vh;
+  overflow-y: auto;
   flex-direction: column;
   gap: var(--as-space-6);
   border-right: 1px solid var(--as-border);
@@ -102,28 +103,11 @@
   background: var(--as-primary);
 }
 
-.sidebar-tagline,
-.privacy-statement {
-  margin: 0;
-  color: var(--as-text-muted);
-  font-size: 0.8rem;
-  line-height: 1.5;
-}
-
-.privacy-statement {
-  border-left: 3px solid var(--as-primary);
-  padding-left: var(--as-space-3);
-  font-size: 0.75rem;
-}
-
 .privacy-card {
-  display: grid;
-  gap: var(--as-space-1);
   border: 1px solid var(--as-warning);
   border-radius: var(--as-radius);
-  padding: var(--as-space-3);
   color: var(--as-text-muted);
-  font-size: 0.68rem;
+  font-size: 0.8rem;
   line-height: 1.45;
 }
 
@@ -132,13 +116,38 @@
   background: color-mix(in srgb, var(--as-primary) 8%, transparent);
 }
 
-.privacy-label {
+.privacy-card summary {
+  padding: var(--as-space-3);
   color: var(--as-text);
-  font-family: var(--as-font-mono);
-  font-size: 0.7rem;
+  cursor: pointer;
+  font-size: 0.875rem;
   font-weight: 500;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+}
+
+.privacy-card summary span {
+  display: block;
+  color: var(--as-text-muted);
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
+.privacy-card dl {
+  margin: 0 var(--as-space-3) var(--as-space-3);
+  border-top: 1px solid var(--as-border);
+}
+
+.privacy-card dt {
+  margin-top: var(--as-space-2);
+}
+
+.privacy-card dd {
+  margin: 0;
+  color: var(--as-text);
+  overflow-wrap: anywhere;
+}
+
+.privacy-card .checksum {
+  font-family: var(--as-font-mono);
 }
 
 main {
@@ -147,15 +156,6 @@ main {
   max-width: 72rem;
   margin: 0 auto;
   padding: clamp(2.5rem, 7vw, 5rem) var(--as-space-6);
-}
-
-.zero-egress {
-  width: fit-content;
-  color: var(--as-primary);
-  font-size: 0.7rem;
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 @media (max-width: 54rem) {
@@ -186,12 +186,13 @@ main {
     font-size: 0.68rem;
   }
 
-  .sidebar-spacer,
-  .sidebar-tagline,
-  .privacy-statement,
-  .privacy-card,
-  .zero-egress {
+  .sidebar-spacer {
     display: none;
+  }
+
+  .privacy-card {
+    order: 4;
+    width: 100%;
   }
 
   main {

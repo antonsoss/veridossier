@@ -23,7 +23,6 @@
     <nav class="sidebar-nav" aria-label="Primary navigation">
       <a mat-button routerLink="/library" routerLinkActive="active">Library</a>
       <a mat-button routerLink="/ask" routerLinkActive="active">Ask</a>
-      <a mat-button routerLink="/compare" routerLinkActive="active">Compare</a>
       <a class="about-link" mat-button routerLink="/about" routerLinkActive="active">About</a>
     </nav>
 
@@ -45,26 +44,34 @@
       }
     </div>
 
-    <p class="sidebar-tagline">Regulatory intelligence that never leaves your environment.</p>
-    <p class="privacy-statement">No external AI requests during the intended local runtime.</p>
     @if (systemStatus(); as status) {
-      <section
-        class="privacy-card"
-        [class.verified]="status.privacy_status === 'verified'"
-        aria-label="Backend privacy verification"
-      >
-        <span class="privacy-label">
-          Privacy {{ status.privacy_status === 'verified' ? 'verified' : 'needs attention' }}
-        </span>
-        <span>Loopback only · Query retention {{ status.query_retention }}</span>
-        <span>E5: {{ status.embedding_model }}</span>
-        <span>Qwen: {{ status.generation_model }}</span>
-        <span>
-          Checksums {{ status.model_checksums_recorded ? 'recorded' : 'not recorded yet' }}
-        </span>
-      </section>
+      <details class="privacy-card" [class.verified]="status.privacy_status === 'verified'">
+        <summary>
+          {{ status.privacy_status === 'verified' ? 'Local processing' : 'Privacy needs attention' }}
+          <span>Question history is {{ status.query_retention === 'disabled' ? 'off' : 'on' }}.</span>
+        </summary>
+        <dl>
+          <dt>Connections</dt>
+          <dd>{{ status.loopback_only ? 'Local only' : 'Local restriction off' }}</dd>
+          <dt>Retrieval model</dt>
+          <dd>{{ status.embedding_model }}</dd>
+          <dt>PDF chunking</dt>
+          <dd>
+            Sliding windows within each page, using the retrieval model’s tokenizer.
+            @if (status.retrieval_chunk_size_tokens != null && status.retrieval_chunk_overlap_tokens != null) {
+              Up to {{ status.retrieval_chunk_size_tokens }} tokens per chunk with a
+              {{ status.retrieval_chunk_overlap_tokens }}-token overlap.
+            }
+          </dd>
+          <dt>Answer model</dt>
+          <dd>{{ status.generation_model }}</dd>
+          <dt>Answer model fingerprint (SHA-256)</dt>
+          <dd [class.checksum]="status.model_checksums.generation">
+            {{ status.model_checksums.generation || 'No fingerprint saved to check whether this file has changed.' }}
+          </dd>
+        </dl>
+      </details>
     }
-    <span class="zero-egress as-tag">Zero egress</span>
   </aside>
 
   <div class="app-content">

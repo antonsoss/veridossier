@@ -54,6 +54,8 @@ class SystemStatus(BaseModel):
     assets_local: bool
     allowed_runtime_connections: list[str]
     embedding_model: str
+    retrieval_chunk_size_tokens: int
+    retrieval_chunk_overlap_tokens: int
     generation_model: str
     llama_command_available: bool
     model_checksums_recorded: bool
@@ -128,6 +130,8 @@ def build_status(request: Request) -> SystemStatus:
         mongodb=mongodb_status,
         vector_index="ready" if retrieval_service.has_vector_index else "not_initialized",
         local_model="loaded" if retrieval_service.is_model_loaded else "not_loaded",
+        retrieval_chunk_size_tokens=settings.retrieval_chunk_size_tokens,
+        retrieval_chunk_overlap_tokens=settings.retrieval_chunk_overlap_tokens,
         zero_egress=settings.zero_egress,
         **build_zero_egress_status(
             settings=settings,

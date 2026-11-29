@@ -1,23 +1,11 @@
 import { HttpErrorResponse, HttpEventType } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { provideNativeDateAdapter } from '@angular/material/core';
-import { MatDatepickerModule } from '@angular/material/datepicker';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
 import { DocumentService, DocumentSummary } from '../services/document.service';
 
 @Component({
   selector: 'app-library-page',
-  imports: [
-    MatButtonModule,
-    MatDatepickerModule,
-    MatFormFieldModule,
-    MatInputModule,
-    ReactiveFormsModule,
-  ],
-  providers: [provideNativeDateAdapter()],
+  imports: [MatButtonModule],
   template: `
     <section class="page-heading">
       <p class="eyebrow">Evidence Zero Egress library</p>
@@ -31,8 +19,7 @@ import { DocumentService, DocumentSummary } from '../services/document.service';
     <section class="library-layout" aria-label="Document ingestion workspace">
       <form
         class="upload-panel"
-        [formGroup]="uploadForm"
-        (ngSubmit)="uploadSelectedDocument(fileInput)"
+        (submit)="$event.preventDefault(); uploadSelectedDocument(fileInput)"
       >
         <label class="upload-zone" [class.has-file]="selectedFile()" for="pdf-upload">
           <input
@@ -63,7 +50,7 @@ import { DocumentService, DocumentSummary } from '../services/document.service';
           <div class="metadata-card" aria-label="Agency: Health Canada">
             <span class="upload-detail">Agency</span>
             <strong>Health Canada</strong>
-            <span class="upload-detail">Fixed for this study.</span>
+            <span class="upload-detail">Fixed for this version.</span>
           </div>
 
           <div class="metadata-card" aria-label="Automatic language detection">
@@ -72,22 +59,6 @@ import { DocumentService, DocumentSummary } from '../services/document.service';
             <span class="upload-detail">English or French, processed locally after upload.</span>
           </div>
 
-          <mat-form-field class="date-field" appearance="outline" subscriptSizing="dynamic">
-            <mat-label>Version date</mat-label>
-            <input
-              matInput
-              readonly
-              [matDatepicker]="versionDatePicker"
-              formControlName="versionDate"
-            />
-            <mat-datepicker-toggle matIconSuffix [for]="versionDatePicker" />
-            <mat-datepicker #versionDatePicker />
-          </mat-form-field>
-
-          <mat-form-field class="text-field" appearance="outline" subscriptSizing="dynamic">
-            <mat-label>Original source URL</mat-label>
-            <input matInput type="url" formControlName="sourceUrl" />
-          </mat-form-field>
         </div>
 
         @if (uploadProgress() !== null) {
@@ -106,7 +77,7 @@ import { DocumentService, DocumentSummary } from '../services/document.service';
         }
 
         <div class="upload-actions">
-          <button mat-flat-button type="submit" [disabled]="!canUpload()">Upload PDF</button>
+          <button mat-flat-button class="upload-button" type="submit" [disabled]="!canUpload()">Upload PDF</button>
           <button
             mat-button
             type="button"
@@ -147,8 +118,7 @@ import { DocumentService, DocumentSummary } from '../services/document.service';
                     </span>
                   </div>
                   <p>
-                    {{ document.agency }} · {{ documentLanguageLabel(document) }} ·
-                    {{ document.version_date || 'No version date' }}
+                    {{ document.agency }} · {{ documentLanguageLabel(document) }}
                   </p>
                   <dl>
                     <div>
@@ -182,12 +152,6 @@ import { DocumentService, DocumentSummary } from '../services/document.service';
 })
 export class LibraryPage implements OnInit {
   private readonly documentService = inject(DocumentService);
-  private readonly formBuilder = inject(FormBuilder);
-
-  protected readonly uploadForm = this.formBuilder.group({
-    versionDate: [null as Date | null],
-    sourceUrl: [''],
-  });
   protected readonly documents = signal<DocumentSummary[]>([]);
   protected readonly selectedFile = signal<File | null>(null);
   protected readonly uploadProgress = signal<number | null>(null);
@@ -217,7 +181,7 @@ export class LibraryPage implements OnInit {
   }
 
   protected canUpload(): boolean {
-    return Boolean(this.selectedFile()) && this.uploadForm.valid && !this.isUploading();
+    return Boolean(this.selectedFile()) && !this.isUploading();
   }
 
   protected uploadSelectedDocument(input: HTMLInputElement): void {
@@ -226,18 +190,13 @@ export class LibraryPage implements OnInit {
       return;
     }
 
-    const formValue = this.uploadForm.getRawValue();
     this.isUploading.set(true);
     this.uploadProgress.set(0);
     this.duplicateWarning.set(null);
     this.errorMessage.set(null);
 
     this.documentService
-      .uploadDocument(file, {
-        agency: 'Health Canada',
-        versionDate: this.formatDateForApi(formValue.versionDate),
-        sourceUrl: formValue.sourceUrl || null,
-      })
+      .uploadDocument(file, { agency: 'Health Canada' })
       .subscribe({
         next: (event) => {
           if (event.type === HttpEventType.UploadProgress && event.total) {
@@ -295,20 +254,6 @@ export class LibraryPage implements OnInit {
       return language;
     }
     return `${language} · detected ${Math.round(document.language_detection_confidence * 100)}%`;
-  }
-
-  private formatDateForApi(date: Date | string | null | undefined): string | null {
-    if (!date) {
-      return null;
-    }
-    if (typeof date === 'string') {
-      return date || null;
-    }
-
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
   }
 
   private loadDocuments(): void {

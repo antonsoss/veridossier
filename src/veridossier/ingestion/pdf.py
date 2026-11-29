@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path
@@ -124,27 +126,44 @@ def calculate_sha256(pdf_bytes: bytes) -> str:
     return sha256(pdf_bytes).hexdigest()
 
 
-def extract_pdf(pdf_bytes: bytes, *, file_name: str, settings: Settings) -> ExtractedPdf:
+def extract_pdf(
+    pdf_bytes: bytes, *, file_name: str, settings: Settings,
+    on_page: Callable[[int, int, str], None] | None = None,
+) -> ExtractedPdf:
     """Extract embedded text or use local OCR while preserving original page numbers."""
     with TemporaryDirectory(prefix="veridossier-ocr-") as work_dir:
         output = Path(work_dir) / "pages.json"
-        try:
-            completed = subprocess.run(
-                [
-                    sys.executable,
-                    "-IB",
-                    str(Path(__file__).with_name("paddleocr_worker.py")),
-                    "--models",
-                    str(settings.ocr_model_dir.absolute()),
-                    "--output",
-                    str(output),
-                ],
-                input=pdf_bytes,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                timeout=settings.ocr_timeout_seconds,
-                check=False,
+        command = [
+            sys.executable, "-IB", str(Path(__file__).with_name("paddleocr_worker.py")),
+            "--models", str(settings.ocr_model_dir.absolute()), "--output", str(output),
+        ]
+
+        def run_worker():
+            return subprocess.run(
+                command, input=pdf_bytes, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                timeout=settings.ocr_timeout_seconds, check=False,
             )
+
+        try:
+            if on_page is None:
+                completed = run_worker()
+            else:
+                progress_path = Path(work_dir) / "progress.jsonl"
+                command.extend(["--progress", str(progress_path)])
+                with progress_path.open("w+", encoding="utf-8") as updates, ThreadPoolExecutor(max_workers=1) as pool:
+                    worker = pool.submit(run_worker)
+                    while True:
+                        done, _ = wait([worker], timeout=0.2)
+                        while True:
+                            position = updates.tell()
+                            line = updates.readline()
+                            if not line.endswith("\n"):
+                                updates.seek(position)
+                                break
+                            on_page(*json.loads(line))
+                        if done:
+                            break
+                    completed = worker.result()
         except subprocess.TimeoutExpired as exc:
             raise PdfIngestionError("PaddleOCR timed out while processing the PDF.") from exc
         except OSError as exc:
@@ -189,6 +208,7 @@ def create_passages(
     tokenizer: PassageTokenizer,
     max_tokens: int = 300,
     overlap_tokens: int = 60,
+    on_page: Callable[[int, int, int], None] | None = None,
 ) -> list[Passage]:
     """Create page-bounded token windows with proposal-defined overlap."""
     if max_tokens < 1:
@@ -197,7 +217,7 @@ def create_passages(
         raise ValueError("overlap_tokens must be non-negative and smaller than max_tokens.")
 
     passages: list[Passage] = []
-    for page in pages:
+    for index, page in enumerate(pages, start=1):
         page_passages = _chunk_page_text(
             page.text,
             tokenizer=tokenizer,
@@ -212,6 +232,8 @@ def create_passages(
             )
             for index, passage_text in enumerate(page_passages, start=1)
         )
+        if on_page:
+            on_page(index, len(pages), len(passages))
     return passages
 
 

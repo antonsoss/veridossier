@@ -1,11 +1,13 @@
 """Run PaddleOCR in a separate process with local model files."""
 
 import argparse
+from contextlib import nullcontext
 import json
 import os
 from pathlib import Path
 import socket
 import sys
+from typing import TextIO
 
 
 DETECTOR = "PP-OCRv5_mobile_det"
@@ -80,7 +82,7 @@ def _load_ocr(model_dir: Path):
     )
 
 
-def recognize_pdf(pdf_bytes: bytes, model_dir: Path) -> dict:
+def recognize_pdf(pdf_bytes: bytes, model_dir: Path, progress: TextIO | None = None) -> dict:
     """Extract text and OCR mixed or scanned pages, preserving PDF page order."""
     import pypdfium2 as pdfium
 
@@ -96,6 +98,11 @@ def recognize_pdf(pdf_bytes: bytes, model_dir: Path) -> dict:
             page = document[index]
             try:
                 text = _embedded_page_text(page)
+                if progress is not None:
+                    action = "Running PaddleOCR on" if text is None else "Reading embedded text on"
+                    if text == "":
+                        action = "Preserving blank"
+                    print(json.dumps([index + 1, len(document), action]), file=progress, flush=True)
                 if text is not None:
                     pages.append(text)
                     continue
@@ -121,6 +128,7 @@ def recognize_pdf(pdf_bytes: bytes, model_dir: Path) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--models", type=Path, default=Path("models/paddleocr"))
+    parser.add_argument("--progress", type=Path, help="Append page progress to this local file.")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--prepare", action="store_true", help="Download OCR models for offline use.")
     mode.add_argument("--output", type=Path, help="Read a PDF from stdin and write the OCR result here.")
@@ -134,7 +142,8 @@ def main() -> None:
     os.environ["PADDLE_PDX_CACHE_HOME"] = str(args.output.parent / "paddlex")
     os.environ["HF_HUB_OFFLINE"] = "1"
     sys.addaudithook(_block_network)
-    result = recognize_pdf(sys.stdin.buffer.read(), args.models)
+    with (args.progress.open("a", encoding="utf-8") if args.progress else nullcontext()) as progress:
+        result = recognize_pdf(sys.stdin.buffer.read(), args.models, progress)
     args.output.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
 
 

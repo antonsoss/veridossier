@@ -61,6 +61,8 @@ def test_health_reports_connected_components(monkeypatch) -> None:
     assert body["query_retention"] == "disabled"
     assert body["embedding_model"] == "intfloat/multilingual-e5-small"
     assert body["generation_model"] == "ggml-org/Qwen3-1.7B-GGUF:Q4_K_M"
+    assert body["retrieval_chunk_size_tokens"] == 300
+    assert body["retrieval_chunk_overlap_tokens"] == 60
     assert "Content-Security-Policy" in response.headers
 
 

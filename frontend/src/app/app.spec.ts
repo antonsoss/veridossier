@@ -29,12 +29,14 @@ describe('App', () => {
                 assets_local: true,
                 allowed_runtime_connections: ['127.0.0.1', 'localhost', 'local MongoDB', 'local llama.cpp'],
                 embedding_model: 'intfloat/multilingual-e5-small',
+                retrieval_chunk_size_tokens: 300,
+                retrieval_chunk_overlap_tokens: 60,
                 generation_model: 'ggml-org/Qwen3-1.7B-GGUF:Q4_K_M',
                 llama_command_available: true,
-                model_checksums_recorded: false,
+                model_checksums_recorded: true,
                 model_checksums: {
                   embedding: null,
-                  generation: null,
+                  generation: 'a1b2'.repeat(16),
                 },
                 document_hashes_recorded: true,
               }),
@@ -56,10 +58,20 @@ describe('App', () => {
     expect(page.textContent).toContain('Compare');
     expect(page.textContent).toContain('About');
     expect(page.textContent).toContain('MongoDB connected');
-    expect(page.textContent).toContain('No external AI requests');
-    expect(page.textContent).toContain('Privacy verified');
-    expect(page.textContent).toContain('intfloat/multilingual-e5-small');
-    expect(page.textContent).toContain('ggml-org/Qwen3-1.7B-GGUF:Q4_K_M');
+    const privacy = page.querySelector<HTMLDetailsElement>('.privacy-card')!;
+    expect(privacy.open).toBe(false);
+    expect(privacy.querySelector('summary')?.textContent).toContain('Local processing');
+    expect(privacy.querySelector('summary')?.textContent).toContain('Question history is off.');
+    expect(privacy.querySelector('dl')?.textContent).toContain('intfloat/multilingual-e5-small');
+    expect(privacy.querySelector('dl')?.textContent).toContain('ggml-org/Qwen3-1.7B-GGUF:Q4_K_M');
+    const entries = Array.from(privacy.querySelectorAll('dt')).map((label) => [
+      label.textContent?.trim(), label.nextElementSibling?.textContent?.trim(),
+    ]);
+    expect(entries).toContainEqual([
+      'PDF chunking',
+      expect.stringMatching(/Sliding windows within each page.*Up to 300 tokens per chunk with a 60-token overlap\./s),
+    ]);
+    expect(entries).toContainEqual(['Answer model fingerprint (SHA-256)', 'a1b2'.repeat(16)]);
     expect(page.querySelector<HTMLImageElement>('.as-logo-light')?.getAttribute('src')).toBe(
       '/brand/logo/as-shell-compact-light.svg',
     );

@@ -16,6 +16,8 @@ export interface SystemStatus {
   assets_local: boolean;
   allowed_runtime_connections: string[];
   embedding_model: string;
+  retrieval_chunk_size_tokens?: number;
+  retrieval_chunk_overlap_tokens?: number;
   generation_model: string;
   llama_command_available: boolean;
   model_checksums_recorded: boolean;

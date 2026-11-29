@@ -32,6 +32,8 @@ describe('SystemStatusService', () => {
       assets_local: true,
       allowed_runtime_connections: ['127.0.0.1', 'localhost', 'local MongoDB', 'local llama.cpp'],
       embedding_model: 'intfloat/multilingual-e5-small',
+      retrieval_chunk_size_tokens: 300,
+      retrieval_chunk_overlap_tokens: 60,
       generation_model: 'ggml-org/Qwen3-1.7B-GGUF:Q4_K_M',
       llama_command_available: true,
       model_checksums_recorded: false,
