@@ -149,6 +149,8 @@ def settings_for(cfg):
         generation_model_path=ROOT / FROZEN["model_path"],
         generation_model_auto_download=False,
         generation_grammar_path=ROOT / FROZEN["generation_grammar_path"],
+        reranker_enabled=cfg.get("reranker_enabled", False),
+        reranker_candidate_pool_size=cfg.get("reranker_candidate_pool_size", 50),
         hybrid_rrf_k=60,
         semantic_candidate_pool_size=50,
         embedding_model_auto_download=False,

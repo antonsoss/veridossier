@@ -37,6 +37,7 @@ class SearchResult(BaseModel):
     keyword_rank: int | None
     hybrid_rank: int
     hybrid_score: float
+    reranker_score: float | None = None
 
 
 class SearchResponse(BaseModel):

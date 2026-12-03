@@ -1,12 +1,17 @@
 """Notebook tables and run selection for the bilingual settings lab."""
 
+import csv
+import gzip
 import json
 from collections import Counter
+from pathlib import Path
 from statistics import median
 
 import pandas as pd
 
 from tools import bilingual_study as study
+from veridossier.domain.questions import QuestionRequest
+from veridossier.settings import Settings
 
 SEARCH_SCOPES = {
     "all": "All monographs",
@@ -18,6 +23,129 @@ RETRIEVERS = {
     "bm25": "BM25",
     "model-only": "Model without retrieval",
 }
+
+
+def champion_settings(frozen):
+    """Explain the recorded champion and flag differences from the backend's declared defaults."""
+    cfg = frozen["config"]
+    pilot = study.FROZEN
+    if frozen["model"] != pilot["model_sha256"]:
+        raise ValueError(
+            "The held-out model checksum differs from the pinned Qwen model."
+        )
+    model_ref = pilot["model_reference"]
+    model = model_ref.split("/")[-1].replace("-GGUF:", " ")
+    # A frozen Hugging Face cache path contains the original model ID in its directory name.
+    embedding = next(
+        (
+            part.removeprefix("models--").replace("--", "/")
+            for part in Path(frozen["embedding"]).parts
+            if part.startswith("models--")
+        ),
+        frozen["embedding"],
+    )
+    rows = [
+        (
+            "Model",
+            model,
+            "Grid Search",
+            "With fixed chunks, 4B improved French coverage (3/6 to 5/6) but reduced correct abstentions (3/4 to 2/4). Quantization was fixed.",
+        ),
+        (
+            "Chunking",
+            f"{cfg.get('chunking', 'fixed').capitalize()} · {cfg['chunk']} tokens · {cfg['overlap']} overlap",
+            "Grid Search + pilot",
+            "Fixed chunks won against sentence-based chunks. The earlier 180/36 trial lost one complete English answer.",
+        ),
+        (
+            "Vector embeddings",
+            embedding,
+            "Fixed",
+            "One multilingual encoder represents English and French questions and passages in the same vector space.",
+        ),
+        (
+            "Hybrid retrieval",
+            f"{RETRIEVERS[cfg['retriever']]} (RRF) · top {cfg['k']} · {SEARCH_SCOPES[cfg['scope']].lower()}",
+            "Earlier pilot",
+            "Reciprocal Rank Fusion (RRF) combines keyword and vector rankings. BM25 alone reduced English coverage. Top 3 reduced French coverage.",
+        ),
+        (
+            "Prompt and citations",
+            "Original prompt · citation checks on",
+            "Prompt experiment",
+            "The checklist added an unsupported French answer. The VENTOLIN citation change was tested on one question.",
+        ),
+        (
+            "Temperature",
+            str(cfg["temperature"]),
+            "Earlier pilot",
+            "Temperature 0 tied the baseline on coverage and correct abstentions in both languages.",
+        ),
+        (
+            "Generation controls",
+            f"{cfg['context']:,} context · {cfg['output']} output tokens · seed {cfg['seed']} · reasoning off",
+            "Fixed",
+            "The same token limits and seed kept the model comparison consistent.",
+        ),
+        (
+            "Reranking",
+            "RRF only",
+            "Follow-up benchmark",
+            "BGE ranked French passages higher. Complete answers in French stayed at 3/6.",
+        ),
+    ]
+    table = pd.DataFrame(
+        rows, columns=["Setting", "Frozen choice", "Evidence", "Why"]
+    ).set_index("Setting")
+
+    expected = {
+        "generation_model_ref": model_ref,
+        "reranker_enabled": False,
+        "embedding_model_name": embedding,
+        "retrieval_chunk_size_tokens": cfg["chunk"],
+        "retrieval_chunk_overlap_tokens": cfg["overlap"],
+        "generation_max_evidence_passages": cfg["k"],
+        "generation_temperature": cfg["temperature"],
+        "generation_context_size": cfg["context"],
+        "generation_max_tokens": cfg["output"],
+        "generation_seed": cfg["seed"],
+    }
+    differences = []
+    for field, saved in expected.items():
+        default = Settings.model_fields[field].default
+        if default != saved:
+            differences.append(f"{field}: backend default {default}, frozen {saved}")
+    request = QuestionRequest(workspace_id="study", question="Default search settings")
+    if request.limit != cfg["k"]:
+        differences.append(
+            f"Ask passage limit: backend default {request.limit}, frozen {cfg['k']}"
+        )
+    if cfg["scope"] != "all" or request.document_ids or request.agency_filters:
+        differences.append(
+            f"Check search scope: frozen {cfg['scope']}, default document filters {request.document_ids}, agency filters {request.agency_filters}."
+        )
+    # The standard ingestion and Ask services implement these strategies directly.
+    if cfg.get("chunking", "fixed") != "fixed" or cfg["retriever"] != "hybrid":
+        differences.append(
+            "The backend uses fixed chunks and hybrid retrieval. The frozen strategies differ."
+        )
+    return table, differences
+
+
+def recorded_grid(settings):
+    """Open the exact development runs to which the blinded ratings belong."""
+    folder = study.ROOT / "evals" / "model-chunking-review"
+    saved = json.loads(gzip.decompress((folder / "grid-runs.json.gz").read_bytes()))
+    with (folder / "runs.csv").open() as f:
+        manifest = list(csv.DictReader(f))
+    runs = [saved[row["run"]] for row in manifest]
+    if settings != [run["config"] for run in runs]:
+        raise ValueError("The grid settings changed. Select RERUN_GRID to generate new answers.")
+    if any(run["bank"] != study.sha(study.BANK.read_bytes()) or
+           run["manifest"] != study.sha(study.MANIFEST.read_bytes()) for run in runs):
+        raise ValueError("The recorded grid uses a different question bank or corpus.")
+    retrieval = {row["chunking"]: saved[row["retrieval_run"]] for row in manifest}
+    return retrieval, runs
 
 
 def setting_label(config):
@@ -464,7 +592,7 @@ def prompt_comparison(trial):
             "The baseline and prompt trial must use the same question bank and model."
         )
     key = json.loads((review / "key.json").read_text())
-    ratings = pd.read_csv(review / "ai-ratings.csv").set_index("review_id")
+    ratings = pd.read_csv(review / "chatgpt-ratings.csv").set_index("review_id")
     items = {(i["intent"], i["language"]): i["answerable"] for i in trial["inputs"]}
     trials = {"Normal search · current prompt": {}}
     for rid, (run, intent, lang) in key.items():

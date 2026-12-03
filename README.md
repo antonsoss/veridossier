@@ -10,39 +10,41 @@ VeriDossier answers questions locally using retrieval-augmented generation (RAG)
 
 ## 1. Grid Search
 
-We tested all four combinations of Qwen3-1.7B or Qwen3-4B with fixed or sentence-based chunks. Both models received the same five passages for each chunking method. The benchmark pairs English and French questions across 16 monographs. Four medications supplied 10 development pairs. Four different medications supplied 30 held-out pairs. [Question bank](evals/bilingual-monographs.jsonl) · [Source editions](corpus/manifest.csv)
+We tested two Qwen models (1.7B and 4B) with two chunking methods (fixed and sentence-based). Both models received the same five passages for each method. We built English–French question pairs from 16 Health Canada monographs. Four medications supplied 10 development pairs and four other medications supplied 30 held-out pairs. [Question bank](evals/bilingual-monographs.jsonl) · [Source editions](corpus/manifest.csv)
 
 <a id="development-results"></a>
 
 ## 2. Benchmarking Test — development results
 
-ChatGPT acted as an **LLM-as-a-judge**, grading 80 shuffled responses with settings hidden. With fixed chunks, moving from 1.7B to 4B improved French coverage from 3/6 to 5/6 complete answers, while correct French abstentions fell from 3/4 to 2/4. The notebook reports retrieval metrics (recall@5 and MRR@5) and classification metrics for answering or abstaining (confusion matrix, precision, recall and F1). [Development results](notebooks/bilingual_settings_lab.ipynb#development-results) · [Ratings](evals/model-chunking-review/chatgpt-ratings.csv)
+ChatGPT graded 80 shuffled answers with the settings hidden (**LLM-as-a-judge**). Coverage is the share of answerable questions with a complete, supported answer in either language. With fixed chunks, 4B raised French coverage from 3/6 to 5/6, but correct French abstentions fell from 3/4 to 2/4. [Development results and classification metrics](notebooks/bilingual_settings_lab.ipynb#development-results) · [Ratings](evals/model-chunking-review/chatgpt-ratings.csv)
+
+**We kept Reciprocal Rank Fusion (RRF) as the default because BGE widened the gap in complete answers in the requested language.** On the same 10 development pairs, both settings started with 50 RRF candidates. BGE improved French passage ranking (MRR@5 rose from 0.625 to 0.750). Complete answers in French stayed at 3/6, while English rose from 5/6 to 6/6. [Follow-up reranking experiment](notebooks/bilingual_settings_lab.ipynb#reranking)
 
 ## 3. Prompt and citation experiments
 
-On three answerable development pairs with verified passages, both prompts gave complete answers on 2/3 English and 0/3 French questions. In a separate French VENTOLIN test, a citation prompt with one quote option per question part let Qwen cite both facts. Without the counter sentence, it gave the wrong answer. [Prompt comparison](evals/prompt-comparison/results.json) · [Citation experiment](evals/ventolin-citations.json)
+With verified passages, the original and checklist prompts each produced complete answers on 2/3 English and 0/3 French questions. For French VENTOLIN, the citation prompt alone produced no answer. Giving Qwen a separate source quote for each requested fact let it cite both. Removing the counter sentence led to a wrong claim, so the change stayed experimental. [Prompt comparison](evals/prompt-comparison/results.json) · [Citation experiment](evals/ventolin-citations.json)
 
 ## 4. Champion Test
 
-Only the 1.7B fixed-chunk setting preserved baseline coverage and correct abstentions in both languages without increasing unsupported claims or errors. We froze the original prompt, citation checks, 300-token chunks, 60-token overlap, hybrid retrieval with the top five passages, temperature 0.2, a 4,096-token context, a 512-token output limit and seed 42. [Frozen setting](evals/held-out/frozen.json)
+Of the four Grid Search settings, only **Qwen3-1.7B Q4_K_M with fixed chunks and RRF** preserved baseline coverage and correct abstentions in each language without increasing unsupported claims or errors. We froze it before the held-out test. It used 300-token chunks, 60-token overlap, five passages, the original prompt and citation checks, temperature 0.2, a 4,096-token context, a 512-token output limit and seed 42. [Frozen setting](evals/held-out/frozen.json)
 
 <a id="held-out-results"></a>
 <a id="held-out-evaluation-plan"></a>
 
 ## 5. Held-out test — final results
 
-ChatGPT graded 120 shuffled outputs from the champion and the same Qwen model without retrieval. Each language had 19 answerable questions and 11 that required abstention. Gaps are English minus French in percentage points. The paired 95% confidence intervals keep each translation pair together. [Graded answers](evals/held-out/chatgpt-ratings.csv)
+ChatGPT graded 120 shuffled outputs with the system labels hidden. RAG and the Qwen-only control (no retrieved passages) each received 19 answerable and 11 unanswerable questions per language. The gap is English minus French in percentage points (pp). Each 95% confidence interval (CI) keeps the translation pairs together. [Graded answers](evals/held-out/chatgpt-ratings.csv)
 
 | System | Measure | English | French | EN−FR (pp) | Paired 95% CI (pp) |
 | --- | --- | ---: | ---: | ---: | ---: |
 | RAG | Complete, supported answers | 11/19 | 10/19 | +5.3 | −26.3 to +36.8 |
 | RAG | Complete answers in the requested language | 11/19 | 6/19 | +26.3 | −5.3 to +57.9 |
 | RAG | Correct abstentions | 7/11 | 5/11 | +18.2 | −27.3 to +54.5 |
-| Qwen without retrieval | Complete, supported answers | 1/19 | 1/19 | 0.0 | −15.8 to +15.8 |
-| Qwen without retrieval | Complete answers in the requested language | 1/19 | 0/19 | +5.3 | 0.0 to +15.8 |
-| Qwen without retrieval | Correct abstentions | 1/11 | 1/11 | 0.0 | −27.3 to +27.3 |
+| Qwen only | Complete, supported answers | 1/19 | 1/19 | 0.0 | −15.8 to +15.8 |
+| Qwen only | Complete answers in the requested language | 1/19 | 0/19 | +5.3 | 0.0 to +15.8 |
+| Qwen only | Correct abstentions | 1/11 | 1/11 | 0.0 | −27.3 to +27.3 |
 
-The RAG coverage gap was 5.3 points. Requiring the requested language widened it to 26.3 points. The intervals are too wide to establish performance within the five-point target. [Final results and error analysis](notebooks/bilingual_settings_lab.ipynb#final-results)
+The five-point target applies to **coverage**. The observed gap was 5.3 points, and the interval was too wide to establish that the languages were within five points. Requiring the requested language widened the gap to 26.3 points. [Final results and error analysis](notebooks/bilingual_settings_lab.ipynb#final-results)
 
 ## Run the app on macOS
 
@@ -71,6 +73,16 @@ python3.13 -m venv .venv
 .venv/bin/python tools/prepare_embedding_model.py
 ```
 
+### Optional BGE reranking
+
+RRF is the default. To rerank its top 50 candidates locally, download the pinned model once, set `VERIDOSSIER_RERANKER_ENABLED=true` in `.env`, then restart the backend. Qwen receives the five highest-ranked passages.
+
+```bash
+.venv/bin/hf download BAAI/bge-reranker-v2-m3 \
+  --revision 953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e --local-dir models/bge-reranker-v2-m3 \
+  model.safetensors config.json tokenizer.json tokenizer_config.json special_tokens_map.json sentencepiece.bpe.model
+```
+
 ### Backend and UI
 
 In **terminal 1**, start FastAPI with the local Qwen model. The health check should show `"mongodb":"connected"`. [API health](http://127.0.0.1:8000/api/health) · [API docs](http://127.0.0.1:8000/docs)
@@ -94,14 +106,19 @@ npm start -- --host 127.0.0.1
 
 ## Compare English and French answers
 
-After setting up MongoDB and the local models, run these commands from the repository root. Select the repository’s Python 3.13 kernel in Jupyter. The notebook verifies the source PDFs and saves new runs under `runtime_data/bilingual-study/`.
+To reproduce the saved tables, use the project’s Python 3.13 environment with the dependencies above and restore the source PDFs. The notebook checks them against the question bank. Select the project’s Python kernel in Jupyter.
 
 ```bash
 .venv/bin/python -m pip install jupyterlab==4.6.6 pysbd==0.3.4
-test -s models/qwen3-4b-q4_k_m.gguf || curl -fL --remove-on-error -o models/qwen3-4b-q4_k_m.gguf \
-  https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/bc640142c66e1fdd12af0bd68f40445458f3869b/Qwen3-4B-Q4_K_M.gguf
 .venv/bin/python tools/bilingual_study.py --restore-pdfs
 .venv/bin/jupyter lab notebooks/bilingual_settings_lab.ipynb
+```
+
+To generate new development answers, start MongoDB and prepare the local models for that experiment. The full Grid Search also needs Qwen3-4B. The reranking experiment needs the optional BGE download above.
+
+```bash
+test -s models/qwen3-4b-q4_k_m.gguf || curl -fL --remove-on-error -o models/qwen3-4b-q4_k_m.gguf \
+  https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/bc640142c66e1fdd12af0bd68f40445458f3869b/Qwen3-4B-Q4_K_M.gguf
 ```
 
 ### Earlier retrieval and temperature experiments

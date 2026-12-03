@@ -192,3 +192,45 @@ class FakeVectorIndex:
 
     def search(self, *, workspace_id, query, search_limit):
         return self._positions[:search_limit]
+
+
+def test_optional_bge_reranks_scoped_candidates_before_cutoff(tmp_path):
+    document, other_document = ObjectId(), ObjectId()
+    records = [
+        {
+            "_id": ObjectId(),
+            "document_id": doc,
+            "workspace_id": "demo",
+            "agency": "HC",
+            "language": "fr",
+            "page_number": i + 1,
+            "passage_position": 1,
+            "passage_text": str(i),
+        }
+        for i, doc in enumerate([document] * 51 + [other_document])
+    ]
+    db = FakeMongoDatabase([], records)
+    index = FakeVectorIndex(list(range(len(records))))
+    request = SearchRequest(workspace_id="demo", query="question", limit=5,
+                            document_ids=[str(document)])
+
+    class Scores:
+        def score(self, query, passages):
+            assert query == "question"
+            assert passages == [str(i) for i in range(50)]
+            return [float(p == "49") for p in passages]
+
+    cfg = Settings(runtime_data_dir=tmp_path, reranker_enabled=False,
+                   reranker_model_path=tmp_path / "missing")
+    service = HybridRetrievalService(db, cfg, vector_index=index)
+    original = service.search(request).results
+    assert [hit.passage_text for hit in original] == ["0", "1", "2", "3", "4"]
+    assert all(hit.reranker_score is None for hit in original)
+
+    enabled = cfg.model_copy(update={"reranker_enabled": True})
+    service = HybridRetrievalService(db, enabled, vector_index=index, reranker=Scores())
+    ranked = service.search(request).results
+    assert [hit.hybrid_rank for hit in ranked] == [50, 1, 2, 3, 4]
+    assert [hit.reranker_score for hit in ranked] == [1, 0, 0, 0, 0]
+    with pytest.raises(RetrievalUnavailableError, match="Prepare BAAI"):
+        HybridRetrievalService(db, enabled, vector_index=index).search(request)

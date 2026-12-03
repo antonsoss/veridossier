@@ -31,6 +31,9 @@ class Settings(BaseSettings):
     embedding_batch_size: int = 32
     semantic_candidate_pool_size: int = 50
     hybrid_rrf_k: int = 60
+    reranker_enabled: bool = False
+    reranker_model_path: Path = Path("models/bge-reranker-v2-m3")
+    reranker_candidate_pool_size: int = Field(default=50, ge=5, le=200)
     retrieval_chunk_size_tokens: int = Field(default=300, ge=1)
     retrieval_chunk_overlap_tokens: int = Field(default=60, ge=0)
     llama_command: str = "llama"

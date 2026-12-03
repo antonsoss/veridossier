@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 from collections.abc import Iterable
 from datetime import datetime
@@ -18,6 +19,7 @@ from pymongo.errors import OperationFailure
 from veridossier.database import MongoDatabase
 from veridossier.domain.search import SearchRequest, SearchResponse, SearchResult
 from veridossier.retrieval.ranking import first_ranks, reciprocal_rank_fusion
+from veridossier.retrieval.reranker import BGEReranker
 from veridossier.settings import Settings
 
 
@@ -243,11 +245,13 @@ class HybridRetrievalService:
         *,
         embedding_model: E5EmbeddingModel | None = None,
         vector_index: WorkspaceFaissIndex | None = None,
+        reranker: BGEReranker | None = None,
     ) -> None:
         self._database = database
         self._settings = settings
         self._embedding_model = embedding_model or E5EmbeddingModel(settings)
         self._vector_index = vector_index or WorkspaceFaissIndex(settings, self._embedding_model)
+        self._reranker = reranker or BGEReranker(settings.reranker_model_path)
 
     @property
     def is_model_loaded(self) -> bool:
@@ -269,9 +273,30 @@ class HybridRetrievalService:
 
     def search(self, request: SearchRequest) -> SearchResponse:
         """Run workspace-scoped semantic and keyword retrieval without generating an answer."""
+        pool_size = self._settings.reranker_candidate_pool_size if self._settings.reranker_enabled else None
+        candidates = self.rrf_candidates(request, pool_size=pool_size)
+        selected = self.select_passages(request, candidates)
+        return SearchResponse(workspace_id=request.workspace_id, query=request.query, results=selected)
+
+    def select_passages(self, request: SearchRequest, candidates: list[SearchResult]) -> list[SearchResult]:
+        """Select evidence from an ordered RRF pool. Tied BGE scores keep RRF order."""
+        if not self._settings.reranker_enabled or not candidates:
+            return candidates[:request.limit]
+        try:
+            scores = self._reranker.score(request.query, [hit.passage_text for hit in candidates])
+            if len(scores) != len(candidates) or not all(math.isfinite(score) for score in scores):
+                raise ValueError("Invalid number or value of relevance scores.")
+        except Exception as exc:
+            raise RetrievalUnavailableError(f"Local BGE reranking failed: {exc}") from exc
+        ranked = sorted(zip(scores, candidates, strict=True), key=lambda item: -item[0])
+        return [hit.model_copy(update={"reranker_score": score}) for score, hit in ranked[:request.limit]]
+
+    def rrf_candidates(self, request: SearchRequest, *, pool_size: int | None = None) -> list[SearchResult]:
+        """Fuse the scoped vector and keyword lists before selecting evidence."""
+        lane_depth = max(request.limit * 4, 20, pool_size or 0)
         chunk_records = self._workspace_chunks(request.workspace_id)
         if not chunk_records:
-            return SearchResponse(workspace_id=request.workspace_id, query=request.query, results=[])
+            return []
 
         chunks_by_id = {str(record["_id"]): record for record in chunk_records}
         document_object_ids = self._document_object_ids(request.document_ids)
@@ -279,9 +304,11 @@ class HybridRetrievalService:
             request=request,
             chunk_records=chunk_records,
             chunks_by_id=chunks_by_id,
+            lane_depth=lane_depth,
+            vector_depth=max(self._settings.semantic_candidate_pool_size, request.limit * 10, pool_size or 0),
             document_object_ids=document_object_ids,
         )
-        keyword_ids = self._keyword_results(request=request, document_object_ids=document_object_ids)
+        keyword_ids = self._keyword_results(request=request, document_object_ids=document_object_ids, lane_depth=lane_depth)
         fused_scores = reciprocal_rank_fusion(
             [semantic_ids, keyword_ids],
             k=self._settings.hybrid_rrf_k,
@@ -297,9 +324,9 @@ class HybridRetrievalService:
                 semantic_ranks.get(chunk_id, 10_000),
                 keyword_ranks.get(chunk_id, 10_000),
             ),
-        )[: request.limit]
+        )[:pool_size or request.limit]
 
-        results = [
+        return [
             self._result(
                 chunk_id=chunk_id,
                 record=chunks_by_id[chunk_id],
@@ -312,7 +339,6 @@ class HybridRetrievalService:
             for rank, chunk_id in enumerate(ranked_ids, start=1)
             if chunk_id in chunks_by_id
         ]
-        return SearchResponse(workspace_id=request.workspace_id, query=request.query, results=results)
 
     def _workspace_chunks(self, workspace_id: str) -> list[dict[str, Any]]:
         records = self._db.chunks.find({"workspace_id": workspace_id}).sort(
@@ -327,6 +353,8 @@ class HybridRetrievalService:
         chunk_records: list[dict[str, Any]],
         chunks_by_id: dict[str, dict[str, Any]],
         document_object_ids: list[ObjectId],
+        lane_depth: int,
+        vector_depth: int,
     ) -> list[str]:
         if request.document_ids and not document_object_ids:
             return []
@@ -341,7 +369,7 @@ class HybridRetrievalService:
 
         search_limit = len(chunk_ids) if request.agency_filters or request.document_ids else min(
             len(chunk_ids),
-            max(self._settings.semantic_candidate_pool_size, request.limit * 10),
+            vector_depth,
         )
         positions = self._vector_index.search(
             workspace_id=request.workspace_id,
@@ -356,13 +384,14 @@ class HybridRetrievalService:
             record = chunks_by_id.get(chunk_id)
             if record and self._matches_filters(record, request.agency_filters, document_object_ids):
                 ranked_chunk_ids.append(chunk_id)
-        return ranked_chunk_ids[: max(request.limit * 4, 20)]
+        return ranked_chunk_ids[:lane_depth]
 
     def _keyword_results(
         self,
         *,
         request: SearchRequest,
         document_object_ids: list[ObjectId],
+        lane_depth: int,
     ) -> list[str]:
         query: dict[str, Any] = {
             "workspace_id": request.workspace_id,
@@ -378,7 +407,7 @@ class HybridRetrievalService:
             cursor = (
                 self._db.chunks.find(query, projection)
                 .sort([("score", {"$meta": "textScore"})])
-                .limit(max(request.limit * 4, 20))
+                .limit(lane_depth)
             )
             return [str(record["_id"]) for record in cursor]
         except OperationFailure:
