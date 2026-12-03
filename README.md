@@ -16,7 +16,7 @@ We tested two Qwen models (1.7B and 4B) with two chunking methods (fixed and sen
 
 ## 2. Benchmarking Test — development results
 
-ChatGPT graded 80 shuffled answers with the settings hidden (**LLM-as-a-judge**). Coverage is the share of answerable questions with a complete, supported answer in either language. With fixed chunks, moving from 1.7B to 4B raised factual coverage on French questions from 3/6 to 5/6. Complete answers written in French fell from 3/6 to 1/6, and correct French abstentions fell from 3/4 to 2/4. [Development results and classification metrics](notebooks/bilingual_settings_lab.ipynb#development-results) · [Ratings](evals/model-chunking-review/chatgpt-ratings.csv)
+ChatGPT graded 80 shuffled answers with the settings hidden (**LLM-as-a-judge**). Coverage is the share of answerable questions with a complete, supported answer in either language. The five-percentage-point target applies to the gap in this coverage measure between English and French questions. With fixed chunks, moving from 1.7B to 4B raised factual coverage on French questions from 3/6 to 5/6. Complete answers written in French fell from 3/6 to 1/6, and correct French abstentions fell from 3/4 to 2/4. [Development results and classification metrics](notebooks/bilingual_settings_lab.ipynb#development-results) · [Ratings](evals/model-chunking-review/chatgpt-ratings.csv)
 
 **We kept RRF as the default because adding BGE gave no gain in complete French answers** (3/6 with either setting). Starting from the same 50 candidates per question, BGE ranked French passages higher (MRR@5 rose from 0.625 to 0.750) and raised complete English answers from 5/6 to 6/6. Passage scores in the original review worksheet could reveal the setting. [Follow-up reranking experiment](notebooks/bilingual_settings_lab.ipynb#reranking)
 
@@ -47,6 +47,15 @@ ChatGPT graded 120 shuffled outputs with the system labels hidden. Both systems 
 Both versions received a complete, supported answer in their requested languages on **3/19 pairs**. Allowing answers in either language raised this to 6/19 pairs. The paired intervals measure variation across questions from four held-out medications. The study used one generation seed and one AI judge.
 
 Qwen alone answered from memory. VeriDossier also used retrieved passages, a different prompt, citation checks and a fallback that can quote a passage. The comparison measures the combined effect of the full system. [Final results and error analysis](notebooks/bilingual_settings_lab.ipynb#final-results)
+
+### Held-out RAG retrieval and response time
+
+Page recall@5 counts how often the top five passages included a labelled source page. MRR@5 gives more credit for finding it earlier. Both use the 19 answerable questions per language. Response times cover all 30 questions per language. [Saved RAG run](evals/held-out/rag.json)
+
+| Language | Page recall@5 | MRR@5 | Median response time | 95th-percentile response time |
+| --- | ---: | ---: | ---: | ---: |
+| English | 17/19 | 0.689 | 1.53 s | 2.67 s |
+| French | 13/19 | 0.461 | 1.75 s | 2.86 s |
 
 ### Runtime checks
 
