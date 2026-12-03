@@ -13,6 +13,7 @@ from veridossier.domain.evidence import EvidenceChunk
 from veridossier.domain.questions import GenerationTimings, QuestionResponse
 from veridossier.domain.search import SearchResponse, SearchResult
 from veridossier.retrieval.service import HybridRetrievalService, RetrievalUnavailableError
+from veridossier.settings import Settings
 from veridossier.storage.evidence import EvidenceNotFoundError
 from veridossier.storage.documents import DocumentStore, DuplicateDocumentError
 
@@ -45,6 +46,9 @@ def _document_summary() -> DocumentSummary:
 
 def test_health_reports_connected_components(monkeypatch) -> None:
     _stub_database(monkeypatch, status="connected")
+    # Keep the status contract test independent of local notebook tuning in .env.
+    settings = Settings(_env_file=None)
+    monkeypatch.setattr("veridossier.api.main.get_settings", lambda: settings)
 
     with TestClient(app) as client:
         response = client.get("/api/health")

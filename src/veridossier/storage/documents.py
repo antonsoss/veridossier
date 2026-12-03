@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -20,6 +21,7 @@ from veridossier.domain.documents import (
 )
 from veridossier.ingestion.pdf import (
     E5PassageTokenizer,
+    ExtractedPdf,
     PdfIngestionError,
     PassageTokenizer,
     PassageTokenizerUnavailableError,
@@ -54,10 +56,12 @@ class DocumentStore:
         settings: Settings,
         *,
         passage_tokenizer: PassageTokenizer | None = None,
+        pdf_extractor: Callable[..., ExtractedPdf] | None = None,
     ) -> None:
         self._database = database
         self._settings = settings
         self._passage_tokenizer = passage_tokenizer
+        self._pdf_extractor = pdf_extractor
 
     @property
     def _db(self):
@@ -140,7 +144,8 @@ class DocumentStore:
         if existing_document is not None:
             raise DuplicateDocumentError(existing_document)
 
-        extracted_pdf = extract_pdf(pdf_bytes, file_name=file_name, settings=self._settings)
+        extractor = self._pdf_extractor or extract_pdf
+        extracted_pdf = extractor(pdf_bytes, file_name=file_name, settings=self._settings)
         try:
             language_detection = detect_document_language(
                 page.text for page in extracted_pdf.pages
