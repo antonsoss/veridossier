@@ -23,6 +23,10 @@ RETRIEVERS = {
 def setting_label(config):
     """Name a setting by what changed from the baseline."""
     labels = {
+        "model": config.get("model", "Qwen3-1.7B"),
+        "chunking": "Sentence chunks"
+        if config.get("chunking") == "sentence"
+        else "Fixed chunks",
         "retriever": RETRIEVERS[config["retriever"]],
         "scope": SEARCH_SCOPES[config["scope"]],
         "chunk": f"{config['chunk']}-token chunks",
@@ -286,6 +290,87 @@ def review_table(scores):
     )
 
 
+def recorded_held_out(folder):
+    """Load the saved test runs and check both against the pre-test freeze."""
+    frozen = json.loads((folder / "frozen.json").read_text())
+    expected = {
+        (p["intent"], lang, question, p["answerable"])
+        for p in study.load_bank()
+        if p["split"] == "test"
+        for lang, question in p["question"].items()
+    }
+    if frozen["bank"] != study.sha(study.BANK.read_bytes()):
+        raise ValueError("The question bank differs from the held-out freeze.")
+    runs = []
+    for filename, mode in (("rag.json", "hybrid"), ("qwen-only.json", "model-only")):
+        run = json.loads((folder / filename).read_text())
+        observed = {
+            (r["intent"], r["lang"], r["question"], r["answerable"])
+            for r in run["rows"]
+        }
+        if (
+            run["split"] != "test"
+            or not run["generate"]
+            or run["config"] != {**frozen["config"], "retriever": mode}
+            or any(
+                run[k] != frozen[k]
+                for k in ("bank", "manifest", "model", "embedding", "implementation")
+            )
+            or len(run["rows"]) != len(expected)
+            or observed != expected
+        ):
+            raise ValueError(f"{filename} differs from the held-out design.")
+        runs.append(run)
+    return runs
+
+
+def held_out_scoring_runs(runs):
+    """Keep empty model outputs in the denominators as failures, like execution errors."""
+    return [
+        {
+            **run,
+            "rows": [
+                row
+                if row["answer"].strip() or row["status"] == "error"
+                else {**row, "status": "error"}
+                for row in run["rows"]
+            ],
+        }
+        for run in runs
+    ]
+
+
+def held_out_summary(runs, sheet):
+    """Compare the two systems on paired translations using the frozen grading rubric."""
+    scored = study.score_review(sheet, held_out_scoring_runs(runs))
+    table = []
+    for run in runs:
+        rows = scored[run["id"]]
+        for row in rows:
+            row["coverage_in_language"] = row["coverage"] and row["language"]
+        for metric, label in (
+            ("coverage", "Complete, supported answers"),
+            ("coverage_in_language", "Complete answers in the requested language"),
+            ("abstention", "Correct abstentions"),
+        ):
+            subset = [r for r in rows if r["answerable"] == (metric != "abstention")]
+            stats = study.paired_metric(subset, metric)
+            record = {
+                "System": "Qwen only"
+                if run["config"]["retriever"] == "model-only"
+                else "RAG",
+                "Measure": label,
+            }
+            for lang, column in (("en", "English"), ("fr", "French")):
+                values = [r[metric] for r in subset if r["lang"] == lang]
+                record[column] = f"{sum(values)}/{len(values)}"
+            low, high = stats["ci95_pp"]
+            record["EN−FR (pp)"] = stats["gap_pp"]
+            record["Paired 95% CI (pp)"] = f"[{low:.1f}, {high:.1f}]"
+            table.append(record)
+    return pd.DataFrame(table).set_index(["System", "Measure"])
+
+
 def rank_settings(runs, scores):
     reference_id = next(run["id"] for run in runs if run["config"] == study.BASE)
     reference = scores[scores.run == reference_id].set_index("metric")
@@ -326,3 +411,93 @@ def rank_settings(runs, scores):
             "median seconds": "Median time (s)",
         }
     )
+
+
+def comparison_summary(runs, worksheet):
+    """Report the counts behind each language's development accuracy."""
+    scored = study.score_review(worksheet, runs)
+    table = []
+    for run in runs:
+        rows = scored[run["id"]]
+        result = {
+            "Model": run["config"].get("model", "Qwen3-1.7B"),
+            "Chunks": run["config"].get("chunking", "fixed"),
+        }
+        for row in rows:
+            row["task_accuracy"] = (
+                row["coverage"] if row["answerable"] else row["abstention"]
+            )
+        for lang in study.LANGS:
+            positive = [r for r in rows if r["lang"] == lang and r["answerable"]]
+            negative = [r for r in rows if r["lang"] == lang and not r["answerable"]]
+            result[f"{lang.upper()} complete"] = (
+                f"{sum(r['coverage'] for r in positive)}/{len(positive)}"
+            )
+            result[f"{lang.upper()} correct abstentions"] = (
+                f"{sum(r['abstention'] for r in negative)}/{len(negative)}"
+            )
+        stats = study.paired_metric(rows, "task_accuracy")
+        result.update(
+            {
+                "EN accuracy (%)": stats["en"],
+                "FR accuracy (%)": stats["fr"],
+                "EN−FR (pp)": stats["gap_pp"],
+                "95% CI (pp)": stats["ci95_pp"],
+            }
+        )
+        table.append(result)
+    return pd.DataFrame(table).set_index(["Model", "Chunks"])
+
+
+def prompt_comparison(trial):
+    """Compare the recorded baseline and verified-passage prompts on the same questions."""
+    review = study.ROOT / "evals/model-chunking-review"
+    records = pd.read_csv(review / "runs.csv")
+    baseline = records.loc[
+        (records.model == "Qwen3-1.7B") & (records.chunking == "fixed")
+    ].iloc[0]
+    if (
+        trial["bank_sha256"] != baseline.bank_sha256
+        or trial["model_sha256"] != baseline.model_sha256
+    ):
+        raise ValueError(
+            "The baseline and prompt trial must use the same question bank and model."
+        )
+    key = json.loads((review / "key.json").read_text())
+    ratings = pd.read_csv(review / "ai-ratings.csv").set_index("review_id")
+    items = {(i["intent"], i["language"]): i["answerable"] for i in trial["inputs"]}
+    trials = {"Normal search · current prompt": {}}
+    for rid, (run, intent, lang) in key.items():
+        if run == baseline.run and (intent, lang) in items:
+            r = ratings.loc[rid]
+            correct_answer = (
+                r.response_kind == "answer"
+                and r.all_facts == 1
+                and r.unsupported_claim == 0
+            )
+            trials["Normal search · current prompt"][intent, lang] = (
+                correct_answer if items[intent, lang] else r.response_kind == "abstain"
+            )
+    for row in trial["responses"]:
+        group = f"Source supplied · {row['prompt'].lower()} prompt"
+        trials.setdefault(group, {})[row["intent"], row["language"]] = row["review"][
+            "displayed_correct"
+        ]
+    table = []
+    for name, decisions in trials.items():
+        if decisions.keys() != items.keys():
+            raise ValueError(f"Incomplete paired results for {name}")
+        counts = {"Condition": name}
+        for lang in study.LANGS:
+            for answerable, metric in (
+                (True, "complete"),
+                (False, "correct abstentions"),
+            ):
+                selected = [
+                    decisions[k]
+                    for k, flag in items.items()
+                    if k[1] == lang and flag == answerable
+                ]
+                counts[f"{lang.upper()} {metric}"] = f"{sum(selected)}/{len(selected)}"
+        table.append(counts)
+    return pd.DataFrame(table).set_index("Condition")

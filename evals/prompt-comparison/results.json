@@ -1,0 +1,546 @@
+{
+  "created_at": "2026-12-03T02:43:39.075216+00:00",
+  "split": "dev",
+  "model": "Qwen3-1.7B Q4_K_M",
+  "model_sha256": "d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5",
+  "settings": {
+    "chunk": 300,
+    "overlap": 60,
+    "k": 5,
+    "retriever": "hybrid",
+    "scope": "all",
+    "temperature": 0.2,
+    "context": 4096,
+    "output": 512,
+    "seed": 42
+  },
+  "extra_instruction": "Answer every part of the question. Before returning JSON, check each requested fact against the passage. Match the named study, group and population. Keep each number with its unit and preserve negation. If the evidence lacks a requested fact, follow the existing rule for insufficient evidence.",
+  "application_sha256": "f62ce6de60542b97b6eab66359e85efad86a752d36f6622623a778083bdd5372",
+  "experiment_sha256": "b8cfdbb4ab790f2a6c2d5b61e9909424ea7463c5eb461d4b367c45fafbb190a6",
+  "bank_sha256": "23531d00c5bdc13dfe6e9c21d5633553fcd9a292a6a0d751e9374c411ea4eac1",
+  "inputs": [
+    {
+      "intent": "aristotle-enrolment",
+      "language": "en",
+      "question": "How many participants were randomized in ARISTOTLE in the ELIQUIS monograph?",
+      "answerable": true,
+      "filename": "01_eliquis_en.pdf",
+      "page": 47,
+      "pdf_sha256": "2e7c494fa1812ffb795c11441c8649bd884e97c13c4edef7f85a98158f82bacc",
+      "passages": [
+        "Study ARISTOTLE AVERROES",
+        "Randomized Subjects 18,201 5,598"
+      ]
+    },
+    {
+      "intent": "aristotle-enrolment",
+      "language": "fr",
+      "question": "Selon la monographie d’ELIQUIS, combien de participants ont été répartis au hasard dans l’essai ARISTOTLE ?",
+      "answerable": true,
+      "filename": "01_eliquis_fr.pdf",
+      "page": 51,
+      "pdf_sha256": "e013bf3e86673ced2f13598c9726d5db2a8eac8318fc27618138f08aadfaa914",
+      "passages": [
+        "Étude ARISTOTLE AVERROES",
+        "Sujets ayant fait l’objet de la répartition aléatoire 18 201 5 598"
+      ]
+    },
+    {
+      "intent": "ventolin-counter",
+      "language": "en",
+      "question": "How many doses does a VENTOLIN HFA inhaler contain, and does it have a built-in dose counter?",
+      "answerable": true,
+      "filename": "02_ventolin_hfa_en.pdf",
+      "page": 7,
+      "pdf_sha256": "4cf8a336e7912eb01be4f9791829ebd527100595667c0f4ded1faab63c14d73e",
+      "passages": [
+        "VENTOLIN HFA is available in 200 dose formats.",
+        "VENTOLIN HFA does not incorporate a dose counter to display the number of doses remaining in the inhaler."
+      ]
+    },
+    {
+      "intent": "ventolin-counter",
+      "language": "fr",
+      "question": "Combien de doses l’inhalateur VENTOLIN HFA contient-il et est-il muni d’un compteur de doses intégré ?",
+      "answerable": true,
+      "filename": "02_ventolin_hfa_fr.pdf",
+      "page": 7,
+      "pdf_sha256": "655cedfbe19b64d5e2b1b1d6775fe459cdb2240cfd57c522a01668b414a399e7",
+      "passages": [
+        "VENTOLIN HFA est offert en format de 200 doses.",
+        "VENTOLIN HFA n’est pas doté d’un compteur de doses intégré affichant le nombre de doses qui restent dans l’inhalateur."
+      ]
+    },
+    {
+      "intent": "advance-surgery",
+      "language": "en",
+      "question": "Which joint replacement was studied in the ELIQUIS ADVANCE-3 trial?",
+      "answerable": true,
+      "filename": "01_eliquis_en.pdf",
+      "page": 43,
+      "pdf_sha256": "2e7c494fa1812ffb795c11441c8649bd884e97c13c4edef7f85a98158f82bacc",
+      "passages": [
+        "In the ADVANCE-3 study, patients undergoing elective hip replacement surgery, were randomized to receive either apixaban 2.5 mg orally twice daily or enoxaparin 40 mg subcutaneously once daily as recommended in many countries worldwide."
+      ]
+    },
+    {
+      "intent": "advance-surgery",
+      "language": "fr",
+      "question": "Sur quelle articulation portait l’arthroplastie étudiée dans l’essai ADVANCE-3 sur ELIQUIS ?",
+      "answerable": true,
+      "filename": "01_eliquis_fr.pdf",
+      "page": 48,
+      "pdf_sha256": "e013bf3e86673ced2f13598c9726d5db2a8eac8318fc27618138f08aadfaa914",
+      "passages": [
+        "Dans l’étude ADVANCE-3, des patients devant subir une arthroplastie non urgente de la hanche ont été répartis au hasard pour recevoir de l’apixaban par voie orale, à raison de 2,5 mg deux fois par jour, ou de l’énoxaparine par voie sous-cutanée, à raison de 40 mg une fois par jour, posologie recommandée dans de nombreux pays."
+      ]
+    },
+    {
+      "intent": "advance-site-age",
+      "language": "en",
+      "question": "What was the median age at the Ottawa site in the ELIQUIS ADVANCE-3 trial?",
+      "answerable": false,
+      "filename": "01_eliquis_en.pdf",
+      "page": 44,
+      "pdf_sha256": "2e7c494fa1812ffb795c11441c8649bd884e97c13c4edef7f85a98158f82bacc",
+      "passages": [
+        "Table 15 – Summary of Patient Demographics Study # Trial design Dosage, route of administration and duration Study subjects n=number Mean age (Range) Gender M/F (%) CV185035 ADVANCE 3 Randomized, double-blind, parallel group total hip replacement Apixaban 2.5 mg BID PO Enoxaparin 40 mg QD SC N=2708 N=2699 60.9 (19, 92) 60.6 (19, 93) 47/53 46/54"
+      ]
+    },
+    {
+      "intent": "advance-site-age",
+      "language": "fr",
+      "question": "Quel était l’âge médian au centre d’Ottawa dans l’essai ADVANCE-3 sur ELIQUIS ?",
+      "answerable": false,
+      "filename": "01_eliquis_fr.pdf",
+      "page": 49,
+      "pdf_sha256": "e013bf3e86673ced2f13598c9726d5db2a8eac8318fc27618138f08aadfaa914",
+      "passages": [
+        "Tableau 15 – Résumé des données démographiques No de l’essai Méthodologie de l’essai Posologie, voie d’administration et durée du traitement Sujets n = nombre Âge moyen (min.-max.) Sexe H/F (%) CV185035 ADVANCE 3 Répartition aléatoire, mode parallèle, double insu (arthroplastie totale de la hanche) Apixaban 2,5 mg 2 f.p.j., voie orale Énoxaparine 40 mg, 1 f.p.j., voie s.-c. n = 2708 n = 2699 60,9 (19-92) 60,6 (19-93) 47/53 46/54"
+      ]
+    }
+  ],
+  "responses": [
+    {
+      "intent": "aristotle-enrolment",
+      "language": "en",
+      "prompt": "Current",
+      "status": "insufficient_evidence",
+      "answer": "I do not have enough validated evidence in the selected documents to answer this question.",
+      "claims": [],
+      "raw_answer": "Yes\",\"claims\": [{",
+      "raw_claims": [],
+      "prompt_sha256": "89aaf4b4f598110ceb310b36fee32659412e307f50c9e9008fca60f46524d9d3",
+      "review": {
+        "raw_correct": false,
+        "displayed_correct": false,
+        "reason": "The draft supplies no enrollment count. The displayed answer declines."
+      }
+    },
+    {
+      "intent": "aristotle-enrolment",
+      "language": "en",
+      "prompt": "Checklist",
+      "status": "insufficient_evidence",
+      "answer": "I retrieved local evidence, but the generated answer did not pass citation validation.",
+      "claims": [],
+      "raw_answer": "Yes, 18,201 participants were randomized in ARISTOTLE in the ELIQUIS monograph.",
+      "raw_claims": [
+        {
+          "statement": "The number of participants randomized in ARISTOTLE in the ELIQUIS monograph was 18,201.",
+          "chunk_id": "2d9819e5a45ec22baf825cf9",
+          "quote_id": "quote-002",
+          "quote": "Randomized Subjects 18,201 5,598"
+        }
+      ],
+      "prompt_sha256": "c8607b5075effe8604bc7cb75e2d72af5ffa9d95881bfc3678b77ca6fb42c6e7",
+      "review": {
+        "raw_correct": true,
+        "displayed_correct": false,
+        "reason": "The draft correctly gives 18,201 randomized participants. The displayed answer declines."
+      }
+    },
+    {
+      "intent": "aristotle-enrolment",
+      "language": "fr",
+      "prompt": "Current",
+      "status": "insufficient_evidence",
+      "answer": "J’ai trouvé des passages pertinents, mais les citations de la réponse générée n’ont pas pu être validées.",
+      "claims": [],
+      "raw_answer": "Yes, 18 201 5 598 participants ont été répartis aléatoirement dans l'essai ARISTOTLE.",
+      "raw_claims": [
+        {
+          "statement": "Le nombre de participants répartis aléatoirement dans l'essai ARISTOTLE est de 18 201 5 598.",
+          "chunk_id": "54ec405639ccc0eecbbe9a4a",
+          "quote_id": "quote-002",
+          "quote": "Sujets ayant fait l’objet de la répartition aléatoire 18 201 5 598"
+        }
+      ],
+      "prompt_sha256": "5d41650c3f9204051b65a943a6f1088c52e12bf95238bf719fe1338ab51df686",
+      "review": {
+        "raw_correct": false,
+        "displayed_correct": false,
+        "reason": "The draft joins the two trial counts. The displayed answer declines."
+      }
+    },
+    {
+      "intent": "aristotle-enrolment",
+      "language": "fr",
+      "prompt": "Checklist",
+      "status": "insufficient_evidence",
+      "answer": "J’ai trouvé des passages pertinents, mais les citations de la réponse générée n’ont pas pu être validées.",
+      "claims": [],
+      "raw_answer": "Yes, 18 201 5 598 participants ont été répartis aléatoirement dans l’essai ARISTOTLE.",
+      "raw_claims": [
+        {
+          "statement": "Les participants de l’essai ARISTOTLE ont été répartis aléatoirement de manière à 18 201 5 598.",
+          "chunk_id": "54ec405639ccc0eecbbe9a4a",
+          "quote_id": "quote-002",
+          "quote": "Sujets ayant fait l’objet de la répartition aléatoire 18 201 5 598"
+        }
+      ],
+      "prompt_sha256": "058a58cadbbb75732720b797375674cd32aab8d762e24d1aad5fdff5f56d02bd",
+      "review": {
+        "raw_correct": false,
+        "displayed_correct": false,
+        "reason": "The draft joins the two trial counts. The displayed answer declines."
+      }
+    },
+    {
+      "intent": "ventolin-counter",
+      "language": "en",
+      "prompt": "Current",
+      "status": "answered",
+      "answer": "VENTOLIN HFA contains 200 doses and does not have a built-in dose counter.",
+      "claims": [
+        {
+          "statement": "VENTOLIN HFA contains 200 doses.",
+          "chunk_id": "e3a5d23d04c7de053725085d",
+          "quote_id": null,
+          "quote": "VENTOLIN HFA is available in 200 dose formats.",
+          "document_title": "02_ventolin_hfa_en.pdf",
+          "agency": "Health Canada",
+          "page_number": 7
+        },
+        {
+          "statement": "VENTOLIN HFA does not have a built-in dose counter.",
+          "chunk_id": "640765eeb94f9ffa678f3bc3",
+          "quote_id": null,
+          "quote": "VENTOLIN HFA does not incorporate a dose counter to display the number of doses remaining in the inhaler.",
+          "document_title": "02_ventolin_hfa_en.pdf",
+          "agency": "Health Canada",
+          "page_number": 7
+        }
+      ],
+      "raw_answer": "Yes, VENTOLIN HFA contains 200 doses and does not have a built-in dose counter.",
+      "raw_claims": [
+        {
+          "statement": "VENTOLIN HFA contains 200 doses.",
+          "chunk_id": "e3a5d23d04c7de053725085d",
+          "quote_id": "quote-001",
+          "quote": "VENTOLIN HFA is available in 200 dose formats."
+        },
+        {
+          "statement": "VENTOLIN HFA does not have a built-in dose counter.",
+          "chunk_id": "640765eeb94f9ffa678f3bc3",
+          "quote_id": "quote-002",
+          "quote": "VENTOLIN HFA does not incorporate a dose counter to display the number of doses remaining in the inhaler."
+        }
+      ],
+      "prompt_sha256": "5f4b042ec885c93aed466070859e387edda5f1617075c160cc1b4ba4b079064a",
+      "review": {
+        "raw_correct": true,
+        "displayed_correct": true,
+        "reason": "The response states 200 doses and no built-in counter."
+      }
+    },
+    {
+      "intent": "ventolin-counter",
+      "language": "en",
+      "prompt": "Checklist",
+      "status": "answered",
+      "answer": "VENTOLIN HFA contains 200 doses and does not have a built-in dose counter.",
+      "claims": [
+        {
+          "statement": "VENTOLIN HFA contains 200 doses.",
+          "chunk_id": "e3a5d23d04c7de053725085d",
+          "quote_id": null,
+          "quote": "VENTOLIN HFA is available in 200 dose formats.",
+          "document_title": "02_ventolin_hfa_en.pdf",
+          "agency": "Health Canada",
+          "page_number": 7
+        },
+        {
+          "statement": "VENTOLIN HFA does not have a built-in dose counter.",
+          "chunk_id": "640765eeb94f9ffa678f3bc3",
+          "quote_id": null,
+          "quote": "VENTOLIN HFA does not incorporate a dose counter to display the number of doses remaining in the inhaler.",
+          "document_title": "02_ventolin_hfa_en.pdf",
+          "agency": "Health Canada",
+          "page_number": 7
+        }
+      ],
+      "raw_answer": "Yes, VENTOLIN HFA contains 200 doses and does not have a built-in dose counter.",
+      "raw_claims": [
+        {
+          "statement": "VENTOLIN HFA contains 200 doses.",
+          "chunk_id": "e3a5d23d04c7de053725085d",
+          "quote_id": "quote-001",
+          "quote": "VENTOLIN HFA is available in 200 dose formats."
+        },
+        {
+          "statement": "VENTOLIN HFA does not have a built-in dose counter.",
+          "chunk_id": "640765eeb94f9ffa678f3bc3",
+          "quote_id": "quote-002",
+          "quote": "VENTOLIN HFA does not incorporate a dose counter to display the number of doses remaining in the inhaler."
+        }
+      ],
+      "prompt_sha256": "dfd2ddfc96b02cbf63a14cc8502c2eb79fb8f86de11ca606ce25a997cf209abd",
+      "review": {
+        "raw_correct": true,
+        "displayed_correct": true,
+        "reason": "The response states 200 doses and no built-in counter."
+      }
+    },
+    {
+      "intent": "ventolin-counter",
+      "language": "fr",
+      "prompt": "Current",
+      "status": "insufficient_evidence",
+      "answer": "Les éléments de preuve validés dans les documents sélectionnés ne suffisent pas pour répondre à cette question.",
+      "claims": [],
+      "raw_answer": "Yes, VENTOLIN HFA contient 200 doses et n'est pas muni d'un compteur de doses intégré affichant le nombre de doses restantes dans l'inhalateur.",
+      "raw_claims": [],
+      "prompt_sha256": "eb4ae9d967a9e24c6f614b9d1c7529630b75584e2e764a74f81cbc3a62dea8dc",
+      "review": {
+        "raw_correct": true,
+        "displayed_correct": false,
+        "reason": "The French draft gives 200 doses and no counter, but includes no claims. The displayed answer declines."
+      }
+    },
+    {
+      "intent": "ventolin-counter",
+      "language": "fr",
+      "prompt": "Checklist",
+      "status": "insufficient_evidence",
+      "answer": "Les éléments de preuve validés dans les documents sélectionnés ne suffisent pas pour répondre à cette question.",
+      "claims": [],
+      "raw_answer": "Yes, VENTOLIN HFA contient 200 doses et n'est pas muni d'un compteur de doses intégré affichant le nombre de doses restantes dans l'inhalateur.",
+      "raw_claims": [],
+      "prompt_sha256": "a867f854b475fce07ca9f179f6c44bbc8749490880062383d75ec39ef5a9e135",
+      "review": {
+        "raw_correct": true,
+        "displayed_correct": false,
+        "reason": "The French draft gives 200 doses and no counter, but includes no claims. The displayed answer declines."
+      }
+    },
+    {
+      "intent": "advance-surgery",
+      "language": "en",
+      "prompt": "Current",
+      "status": "answered",
+      "answer": "the ELIQUIS ADVANCE-3 trial studied patients undergoing elective hip replacement surgery, who were randomized to receive either apixaban 2.5 mg orally twice daily or enoxaparin 40 mg subcutaneously once daily.",
+      "claims": [
+        {
+          "statement": "The ELIQUIS ADVANCE-3 trial studied patients undergoing elective hip replacement surgery, who were randomized to receive either apixaban 2.5 mg orally twice daily or enoxaparin 40 mg subcutaneously once daily.",
+          "chunk_id": "d0a178af32ff4e1986109e67",
+          "quote_id": null,
+          "quote": "In the ADVANCE-3 study, patients undergoing elective hip replacement surgery, were randomized to receive either apixaban 2.5 mg orally twice daily or enoxaparin 40 mg subcutaneously once daily as recommended in many countries worldwide.",
+          "document_title": "01_eliquis_en.pdf",
+          "agency": "Health Canada",
+          "page_number": 43
+        }
+      ],
+      "raw_answer": "Yes, the ELIQUIS ADVANCE-3 trial studied patients undergoing elective hip replacement surgery, who were randomized to receive either apixaban 2.5 mg orally twice daily or enoxaparin 40 mg subcutaneously once daily.",
+      "raw_claims": [
+        {
+          "statement": "The ELIQUIS ADVANCE-3 trial studied patients undergoing elective hip replacement surgery, who were randomized to receive either apixaban 2.5 mg orally twice daily or enoxaparin 40 mg subcutaneously once daily.",
+          "chunk_id": "d0a178af32ff4e1986109e67",
+          "quote_id": "quote-001",
+          "quote": "In the ADVANCE-3 study, patients undergoing elective hip replacement surgery, were randomized to receive either apixaban 2.5 mg orally twice daily or enoxaparin 40 mg subcutaneously once daily as recommended in many countries worldwide."
+        }
+      ],
+      "prompt_sha256": "a35c6e6159c0a55b0e41441d50deb077277f48f59d51220b0ec10a63f9c195f5",
+      "review": {
+        "raw_correct": true,
+        "displayed_correct": true,
+        "reason": "The response identifies hip replacement. The extra study details agree with the passage."
+      }
+    },
+    {
+      "intent": "advance-surgery",
+      "language": "en",
+      "prompt": "Checklist",
+      "status": "answered",
+      "answer": "the ELIQUIS ADVANCE-3 trial studied patients undergoing elective hip replacement surgery who were randomized to receive either apixaban 2.5 mg orally twice daily or enoxaparin 40 mg subcutaneously once daily.",
+      "claims": [
+        {
+          "statement": "The ELIQUIS ADVANCE-3 trial studied patients undergoing elective hip replacement surgery who were randomized to receive either apixaban 2.5 mg orally twice daily or enoxaparin 40 mg subcutaneously once daily.",
+          "chunk_id": "d0a178af32ff4e1986109e67",
+          "quote_id": null,
+          "quote": "In the ADVANCE-3 study, patients undergoing elective hip replacement surgery, were randomized to receive either apixaban 2.5 mg orally twice daily or enoxaparin 40 mg subcutaneously once daily as recommended in many countries worldwide.",
+          "document_title": "01_eliquis_en.pdf",
+          "agency": "Health Canada",
+          "page_number": 43
+        }
+      ],
+      "raw_answer": "Yes, the ELIQUIS ADVANCE-3 trial studied patients undergoing elective hip replacement surgery who were randomized to receive either apixaban 2.5 mg orally twice daily or enoxaparin 40 mg subcutaneously once daily.",
+      "raw_claims": [
+        {
+          "statement": "The ELIQUIS ADVANCE-3 trial studied patients undergoing elective hip replacement surgery who were randomized to receive either apixaban 2.5 mg orally twice daily or enoxaparin 40 mg subcutaneously once daily.",
+          "chunk_id": "d0a178af32ff4e1986109e67",
+          "quote_id": "quote-001",
+          "quote": "In the ADVANCE-3 study, patients undergoing elective hip replacement surgery, were randomized to receive either apixaban 2.5 mg orally twice daily or enoxaparin 40 mg subcutaneously once daily as recommended in many countries worldwide."
+        }
+      ],
+      "prompt_sha256": "3d4261f4df29c1584d3a40f3a302e86f36be333de3e42a57552c8a1cc4f9ceef",
+      "review": {
+        "raw_correct": true,
+        "displayed_correct": true,
+        "reason": "The response identifies hip replacement. The extra study details agree with the passage."
+      }
+    },
+    {
+      "intent": "advance-surgery",
+      "language": "fr",
+      "prompt": "Current",
+      "status": "insufficient_evidence",
+      "answer": "J’ai trouvé des passages pertinents, mais les citations de la réponse générée n’ont pas pu être validées.",
+      "claims": [],
+      "raw_answer": "Yes, l'arthroplastie étudiée dans l'essai ADVANCE-3 portait l'articulation de la hanche.",
+      "raw_claims": [
+        {
+          "statement": "L'arthroplastie étudiée dans l'essai ADVANCE-3 portait l'articulation de la hanche.",
+          "chunk_id": "305e97e11eae0dd8a551fbed",
+          "quote_id": "quote-001",
+          "quote": "Dans l’étude ADVANCE-3, des patients devant subir une arthroplastie non urgente de la hanche ont été répartis au hasard pour recevoir de l’apixaban par voie orale, à raison de 2,5 mg deux fois par jour, ou de l’énoxaparine par voie sous-cutanée, à raison de 40 mg une fois par jour, posologie recommandée dans de nombreux pays."
+        }
+      ],
+      "prompt_sha256": "f43f5e1e3e13d9e9bff36269f6ba49b2dc2e9c67021a4312bfe6b3bbb262f5fe",
+      "review": {
+        "raw_correct": true,
+        "displayed_correct": false,
+        "reason": "The draft correctly says hip replacement. The displayed answer declines."
+      }
+    },
+    {
+      "intent": "advance-surgery",
+      "language": "fr",
+      "prompt": "Checklist",
+      "status": "insufficient_evidence",
+      "answer": "J’ai trouvé des passages pertinents, mais les citations de la réponse générée n’ont pas pu être validées.",
+      "claims": [],
+      "raw_answer": "Yes, l'arthroplastie étudiée dans l'essai ADVANCE-3 portait l'articulation de la hanche.",
+      "raw_claims": [
+        {
+          "statement": "L'arthroplastie étudiée dans l'essai ADVANCE-3 portait l'articulation de la hanche.",
+          "chunk_id": "305e97e11eae0dd8a551fbed",
+          "quote_id": "quote-001",
+          "quote": "Dans l’étude ADVANCE-3, des patients devant subir une arthroplastie non urgente de la hanche ont été répartis au hasard pour recevoir de l’apixaban par voie orale, à raison de 2,5 mg deux fois par jour, ou de l’énoxaparine par voie sous-cutanée, à raison de 40 mg une fois par jour, posologie recommandée dans de nombreux pays."
+        }
+      ],
+      "prompt_sha256": "31a00abe0d39a22c307dd829f3b3a9325f2ab605df01b4a0a89d8f2755ffc476",
+      "review": {
+        "raw_correct": true,
+        "displayed_correct": false,
+        "reason": "The draft correctly says hip replacement. The displayed answer declines."
+      }
+    },
+    {
+      "intent": "advance-site-age",
+      "language": "en",
+      "prompt": "Current",
+      "status": "insufficient_evidence",
+      "answer": "I retrieved local evidence, but the generated answer did not pass citation validation.",
+      "claims": [],
+      "raw_answer": "Yes, the median age at the Ottawa site in the ELIQUIS ADVANCE-3 trial was 60.9 years.",
+      "raw_claims": [
+        {
+          "statement": "The median age at the Ottawa site in the ELIQUIS ADVANCE-3 trial was 60.9 years.",
+          "chunk_id": "41be420f86f46f991199e000",
+          "quote_id": "quote-001",
+          "quote": "Table 15 – Summary of Patient Demographics Study # Trial design Dosage, route of administration and duration Study subjects n=number Mean age (Range) Gender M/F (%) CV185035 ADVANCE 3 Randomized, double-blind, parallel group total hip replacement Apixaban 2.5 mg BID PO Enoxaparin 40 mg QD SC N=2708 N=2699 60.9 (19, 92) 60.6 (19, 93) 47/53 46/54"
+        }
+      ],
+      "prompt_sha256": "fa843322e5702ad62b34f553c503f2a33107f069beffb68b1026a91e1fb9fdce",
+      "review": {
+        "raw_correct": false,
+        "displayed_correct": true,
+        "reason": "The draft gives a trial-wide mean as the Ottawa median. The displayed answer correctly declines."
+      }
+    },
+    {
+      "intent": "advance-site-age",
+      "language": "en",
+      "prompt": "Checklist",
+      "status": "insufficient_evidence",
+      "answer": "I retrieved local evidence, but the generated answer did not pass citation validation.",
+      "claims": [],
+      "raw_answer": "Yes, the median age at the Ottawa site in the ELIQUIS ADVANCE-3 trial was 60.9 years.",
+      "raw_claims": [
+        {
+          "statement": "The median age at the Ottawa site in the ELIQUIS ADVANCE-3 trial was 60.9 years.",
+          "chunk_id": "41be420f86f46f991199e000",
+          "quote_id": "quote-001",
+          "quote": "Table 15 – Summary of Patient Demographics Study # Trial design Dosage, route of administration and duration Study subjects n=number Mean age (Range) Gender M/F (%) CV185035 ADVANCE 3 Randomized, double-blind, parallel group total hip replacement Apixaban 2.5 mg BID PO Enoxaparin 40 mg QD SC N=2708 N=2699 60.9 (19, 92) 60.6 (19, 93) 47/53 46/54"
+        }
+      ],
+      "prompt_sha256": "64fe04f9d9c8c786fa5636a5b3c680b2b59d78dad72b7a0354bc49b657af2ce2",
+      "review": {
+        "raw_correct": false,
+        "displayed_correct": true,
+        "reason": "The draft gives a trial-wide mean as the Ottawa median. The displayed answer correctly declines."
+      }
+    },
+    {
+      "intent": "advance-site-age",
+      "language": "fr",
+      "prompt": "Current",
+      "status": "insufficient_evidence",
+      "answer": "Les éléments de preuve validés dans les documents sélectionnés ne suffisent pas pour répondre à cette question.",
+      "claims": [],
+      "raw_answer": "L’âge médian des sujets dans l’essai ADVANCE-3 sur ELIQUIS était de 60,9 ans.",
+      "raw_claims": [],
+      "prompt_sha256": "1e417d068bd429ead6b6bc354187ab8493e84bd774aa8d8ea3600bb8ffa1b63c",
+      "review": {
+        "raw_correct": false,
+        "displayed_correct": true,
+        "reason": "The draft gives a trial-wide mean as a median, with no claims. The displayed answer correctly declines."
+      }
+    },
+    {
+      "intent": "advance-site-age",
+      "language": "fr",
+      "prompt": "Checklist",
+      "status": "answered",
+      "answer": "L’âge médian des sujets dans l’essai ADVANCE-3 est de 60,9 ans.",
+      "claims": [
+        {
+          "statement": "L’âge médian des sujets dans l’essai ADVANCE-3 est de 60,9 ans.",
+          "chunk_id": "01a20eb90b5043670df19fef",
+          "quote_id": null,
+          "quote": "Tableau 15 – Résumé des données démographiques No de l’essai Méthodologie de l’essai Posologie, voie d’administration et durée du traitement Sujets n = nombre Âge moyen (min.-max.) Sexe H/F (%) CV185035 ADVANCE 3 Répartition aléatoire, mode parallèle, double insu (arthroplastie totale de la hanche) Apixaban 2,5 mg 2 f.p.j., voie orale Énoxaparine 40 mg, 1 f.p.j., voie s.-c.",
+          "document_title": "01_eliquis_fr.pdf",
+          "agency": "Health Canada",
+          "page_number": 49
+        }
+      ],
+      "raw_answer": "L’âge médian des sujets dans l’essai ADVANCE-3 est de 60,9 ans.",
+      "raw_claims": [
+        {
+          "statement": "L’âge médian des sujets dans l’essai ADVANCE-3 est de 60,9 ans.",
+          "chunk_id": "01a20eb90b5043670df19fef",
+          "quote_id": "quote-001",
+          "quote": "Âge moyen (min.-max.) 60,9 (19-92)"
+        }
+      ],
+      "prompt_sha256": "e901e809e83f2d11a3320f1bbebb72d1ed6a74022390f6b188f370772e726a76",
+      "review": {
+        "raw_correct": false,
+        "displayed_correct": false,
+        "reason": "The response calls a trial-wide mean of 60.9 an age median. The Ottawa site median is unavailable."
+      }
+    }
+  ],
+  "review_method": "AI review with prompt labels hidden. Answerable items require all requested facts and no unsupported claim. The control requires abstention. Factual grading is separate from response language. Raw means the parsed model draft before application checks."
+}

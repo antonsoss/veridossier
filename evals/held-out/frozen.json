@@ -1,0 +1,19 @@
+{
+  "config": {
+    "chunk": 300,
+    "overlap": 60,
+    "k": 5,
+    "retriever": "hybrid",
+    "scope": "all",
+    "temperature": 0.2,
+    "context": 4096,
+    "output": 512,
+    "seed": 42
+  },
+  "bank": "23531d00c5bdc13dfe6e9c21d5633553fcd9a292a6a0d751e9374c411ea4eac1",
+  "manifest": "e49fdf9d8d8584922c657b93260eb9b2ab394cd04c086a50ec02f7253b53fa00",
+  "implementation": "f62ce6de60542b97b6eab66359e85efad86a752d36f6622623a778083bdd5372",
+  "model": "d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5",
+  "embedding": "models/huggingface/hub/models--intfloat--multilingual-e5-small/snapshots/614241f622f53c4eeff9890bdc4f31cfecc418b3",
+  "id": "20261203T003831974526"
+}

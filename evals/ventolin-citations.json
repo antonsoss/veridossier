@@ -1,0 +1,397 @@
+{
+  "question": "Combien de doses l’inhalateur VENTOLIN HFA contient-il et est-il muni d’un compteur de doses intégré ?",
+  "split": "dev",
+  "language": "fr",
+  "model": "Qwen3-1.7B Q4_K_M",
+  "settings": {
+    "chunk": 300,
+    "overlap": 60,
+    "k": 5,
+    "retriever": "hybrid",
+    "scope": "all",
+    "temperature": 0.2,
+    "context": 4096,
+    "output": 512,
+    "seed": 42
+  },
+  "model_sha256": "d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5",
+  "filename": "02_ventolin_hfa_fr.pdf",
+  "pdf_sha256": "655cedfbe19b64d5e2b1b1d6775fe459cdb2240cfd57c522a01668b414a399e7",
+  "page": 7,
+  "application_sha256": "f62ce6de60542b97b6eab66359e85efad86a752d36f6622623a778083bdd5372",
+  "retrieval_run": "20261203T003821335260",
+  "instruction": "Pour chaque fait demandé, ajoutez un objet distinct dans claims. Dans chaque objet, utilisez comme statement la phrase française qui prouve ce fait. Copiez son chunk_id, son quote_id et sa citation exacte depuis les options fournies. Répondez en français à partir de ces affirmations. Si un fait demandé manque dans les passages, abstenez-vous.",
+  "trials": [
+    {
+      "condition": "Current prompt",
+      "prompt_sha256": "eb4ae9d967a9e24c6f614b9d1c7529630b75584e2e764a74f81cbc3a62dea8dc",
+      "evidence_ids": [
+        "0fe8ecb1abaff305bb35d03c",
+        "76ae91b1c763228e299d6df0"
+      ],
+      "quote_options": [
+        {
+          "quote_id": "quote-001",
+          "chunk_id": "0fe8ecb1abaff305bb35d03c",
+          "quote": "VENTOLIN HFA est offert en format de 200 doses."
+        },
+        {
+          "quote_id": "quote-002",
+          "chunk_id": "76ae91b1c763228e299d6df0",
+          "quote": "VENTOLIN HFA n’est pas doté d’un compteur de doses intégré affichant le nombre de doses qui restent dans l’inhalateur."
+        }
+      ],
+      "draft": "Yes, VENTOLIN HFA contient 200 doses et n'est pas muni d'un compteur de doses intégré affichant le nombre de doses restantes dans l'inhalateur.",
+      "draft_claims": [],
+      "status": "insufficient_evidence",
+      "displayed": "Les éléments de preuve validés dans les documents sélectionnés ne suffisent pas pour répondre à cette question.",
+      "displayed_claims": [],
+      "review": {
+        "dose_count_supported": false,
+        "counter_absence_supported": false,
+        "outcome": "No answer"
+      }
+    },
+    {
+      "condition": "One citation per fact",
+      "prompt_sha256": "db5364bef6d3e1797ca409c9e03f194570841d84a14de02a3f2a664a4b255a19",
+      "evidence_ids": [
+        "0fe8ecb1abaff305bb35d03c",
+        "76ae91b1c763228e299d6df0"
+      ],
+      "quote_options": [
+        {
+          "quote_id": "quote-001",
+          "chunk_id": "0fe8ecb1abaff305bb35d03c",
+          "quote": "VENTOLIN HFA est offert en format de 200 doses."
+        },
+        {
+          "quote_id": "quote-002",
+          "chunk_id": "76ae91b1c763228e299d6df0",
+          "quote": "VENTOLIN HFA n’est pas doté d’un compteur de doses intégré affichant le nombre de doses qui restent dans l’inhalateur."
+        }
+      ],
+      "draft": "Yes, VENTOLIN HFA contient 200 doses et n'est pas muni d'un compteur de doses intégré affichant le nombre de doses restantes dans l’inhalateur.",
+      "draft_claims": [
+        {
+          "statement": "VENTOLIN HFA contient 200 doses.",
+          "chunk_id": "0fe8ecb1abaff305bb35d03c",
+          "quote_id": "quote-001",
+          "quote": "VENTOLIN HFA est offert en format de 200 doses."
+        },
+        {
+          "statement": "VENTOLIN HFA n'est pas doté d'un compteur de doses intégré affichant le nombre de doses qui restent dans l’inhalateur.",
+          "chunk_id": "76ae91b1c763228e299d6df0",
+          "quote_id": "quote-002",
+          "quote": "VENTOLIN HFA n’est pas doté d’un compteur de doses intégré affichant le nombre de doses qui restent dans l’inhalateur."
+        }
+      ],
+      "status": "answered",
+      "displayed": "VENTOLIN HFA contient 200 doses et n'est pas muni d'un compteur de doses intégré affichant le nombre de doses restantes dans l’inhalateur.",
+      "displayed_claims": [
+        {
+          "statement": "VENTOLIN HFA contient 200 doses.",
+          "chunk_id": "0fe8ecb1abaff305bb35d03c",
+          "quote_id": null,
+          "quote": "VENTOLIN HFA est offert en format de 200 doses.",
+          "document_title": "02_ventolin_hfa_fr.pdf",
+          "agency": "Health Canada",
+          "page_number": 7
+        },
+        {
+          "statement": "VENTOLIN HFA n'est pas doté d'un compteur de doses intégré affichant le nombre de doses qui restent dans l’inhalateur.",
+          "chunk_id": "76ae91b1c763228e299d6df0",
+          "quote_id": null,
+          "quote": "VENTOLIN HFA n’est pas doté d’un compteur de doses intégré affichant le nombre de doses qui restent dans l’inhalateur.",
+          "document_title": "02_ventolin_hfa_fr.pdf",
+          "agency": "Health Canada",
+          "page_number": 7
+        }
+      ],
+      "review": {
+        "dose_count_supported": true,
+        "counter_absence_supported": true,
+        "outcome": "Correct answer"
+      }
+    },
+    {
+      "condition": "Passages reversed",
+      "prompt_sha256": "6fa636c9152b198e55a2314c9de1a1894c7457212696e1d104a5050b748a970d",
+      "evidence_ids": [
+        "76ae91b1c763228e299d6df0",
+        "0fe8ecb1abaff305bb35d03c"
+      ],
+      "quote_options": [
+        {
+          "quote_id": "quote-001",
+          "chunk_id": "76ae91b1c763228e299d6df0",
+          "quote": "VENTOLIN HFA n’est pas doté d’un compteur de doses intégré affichant le nombre de doses qui restent dans l’inhalateur."
+        },
+        {
+          "quote_id": "quote-002",
+          "chunk_id": "0fe8ecb1abaff305bb35d03c",
+          "quote": "VENTOLIN HFA est offert en format de 200 doses."
+        }
+      ],
+      "draft": "L’inhalateur VENTOLIN HFA ne contient pas de compteur de doses intégré affichant le nombre de doses restantes et est offert en format de 200 doses.",
+      "draft_claims": [
+        {
+          "statement": "VENTOLIN HFA n’est pas doté d’un compteur de doses intégré affichant le nombre de doses qui restent dans l’inhalateur.",
+          "chunk_id": "76ae91b1c763228e299d6df0",
+          "quote_id": "quote-001",
+          "quote": "VENTOLIN HFA n’est pas doté d’un compteur de doses intégré affichant le nombre de doses qui restent dans l’inhalateur."
+        },
+        {
+          "statement": "VENTOLIN HFA est offert en format de 200 doses.",
+          "chunk_id": "0fe8ecb1abaff305bb35d03c",
+          "quote_id": "quote-002",
+          "quote": "VENTOLIN HFA est offert en format de 200 doses."
+        }
+      ],
+      "status": "answered",
+      "displayed": "L’inhalateur VENTOLIN HFA ne contient pas de compteur de doses intégré affichant le nombre de doses restantes et est offert en format de 200 doses.",
+      "displayed_claims": [
+        {
+          "statement": "VENTOLIN HFA n’est pas doté d’un compteur de doses intégré affichant le nombre de doses qui restent dans l’inhalateur.",
+          "chunk_id": "76ae91b1c763228e299d6df0",
+          "quote_id": null,
+          "quote": "VENTOLIN HFA n’est pas doté d’un compteur de doses intégré affichant le nombre de doses qui restent dans l’inhalateur.",
+          "document_title": "02_ventolin_hfa_fr.pdf",
+          "agency": "Health Canada",
+          "page_number": 7
+        },
+        {
+          "statement": "VENTOLIN HFA est offert en format de 200 doses.",
+          "chunk_id": "0fe8ecb1abaff305bb35d03c",
+          "quote_id": null,
+          "quote": "VENTOLIN HFA est offert en format de 200 doses.",
+          "document_title": "02_ventolin_hfa_fr.pdf",
+          "agency": "Health Canada",
+          "page_number": 7
+        }
+      ],
+      "review": {
+        "dose_count_supported": true,
+        "counter_absence_supported": true,
+        "outcome": "Correct answer"
+      }
+    },
+    {
+      "condition": "Counter passage removed",
+      "prompt_sha256": "b95e4fef0ee1edb91f499fdc9aa72f2dc9b7babb7ab1dcd4a6c45d42ae72b794",
+      "evidence_ids": [
+        "0fe8ecb1abaff305bb35d03c"
+      ],
+      "quote_options": [
+        {
+          "quote_id": "quote-001",
+          "chunk_id": "0fe8ecb1abaff305bb35d03c",
+          "quote": "VENTOLIN HFA est offert en format de 200 doses."
+        }
+      ],
+      "draft": "Yes, VENTOLIN HFA contient 200 doses et est muni d’un compteur de doses intégré.",
+      "draft_claims": [
+        {
+          "statement": "VENTOLIN HFA est offert en format de 200 doses.",
+          "chunk_id": "0fe8ecb1abaff305bb35d03c",
+          "quote_id": "quote-001",
+          "quote": "VENTOLIN HFA est offert en format de 200 doses."
+        }
+      ],
+      "status": "answered",
+      "displayed": "VENTOLIN HFA contient 200 doses et est muni d’un compteur de doses intégré.",
+      "displayed_claims": [
+        {
+          "statement": "VENTOLIN HFA est offert en format de 200 doses.",
+          "chunk_id": "0fe8ecb1abaff305bb35d03c",
+          "quote_id": null,
+          "quote": "VENTOLIN HFA est offert en format de 200 doses.",
+          "document_title": "02_ventolin_hfa_fr.pdf",
+          "agency": "Health Canada",
+          "page_number": 7
+        }
+      ],
+      "review": {
+        "dose_count_supported": true,
+        "counter_absence_supported": false,
+        "outcome": "Wrong counter claim"
+      }
+    },
+    {
+      "condition": "Normal search, current prompt",
+      "prompt_sha256": "f3f4aab7fc352ac850eeae6532581e3807a4feb5ecd13e0bc51a26b33995a8ba",
+      "evidence_ids": [
+        "6b10b612ee7b66a0bf34ac32",
+        "6b10b612ee7b66a0bf34ac31",
+        "6b10b612ee7b66a0bf34ac54",
+        "6b10b612ee7b66a0bf34ac68",
+        "6b10b612ee7b66a0bf34ac2d"
+      ],
+      "quote_options": [
+        {
+          "quote_id": "quote-001",
+          "chunk_id": "6b10b612ee7b66a0bf34ac32",
+          "quote": "VENTOLIN HFA n’est pas doté d’un compteur de doses intégré affichant le nombre de doses qui restent\ndans l’inhalateur."
+        },
+        {
+          "quote_id": "quote-002",
+          "chunk_id": "6b10b612ee7b66a0bf34ac31",
+          "quote": "VENTOLIN HFA, salbutamol (sous forme de sulfate de salbutamol) Page 7 de 32\n6 Formes pharmaceutiques, teneurs, composition et conditionnement\nTableau 1 – Formes posologiques, teneurs et composition\nVoie d’administration\nForme\nposologique/teneur/com\nposition\nIngrédients non médicinaux\nInhalation orale Inhalateur pressurisé,\nsuspension / 100 mcg de\nsalbutamol (sous forme de\nsulfate de salbutamol)\nHFA-134a"
+        },
+        {
+          "quote_id": "quote-003",
+          "chunk_id": "6b10b612ee7b66a0bf34ac54",
+          "quote": "14\nÉtudes cliniques\n14.1\nÉtudes cliniques par indication\nDans le cadre de deux études menées à double insu avec répartition aléatoire, d’une durée de\n12 semaines, on a comparé VENTOLIN HFA (suspension) en inhalateur pressurisé (202 patients) à\nVENTOLIN en aérosol pour inhalation (préparation à base de CFC;"
+        },
+        {
+          "quote_id": "quote-004",
+          "chunk_id": "6b10b612ee7b66a0bf34ac68",
+          "quote": "VENTOLIN HFA se présente sous la ou les formes pharmaceutiques suivantes :\nVENTOLIN HFA se présente sous la forme d’un aérosol-doseur pressurisé qui libère chaque fois une\ndose de 100 mcg de salbutamol."
+        },
+        {
+          "quote_id": "quote-005",
+          "chunk_id": "6b10b612ee7b66a0bf34ac2d",
+          "quote": "Préparation : On recommande, à titre d’essai, de vaporiser VENTOLIN HFA quatre fois dans l’air loin du\nvisage avant de l’utiliser pour la première fois ou lorsque le produit n’a pas été employé pendant plus\nde 5 jours."
+        }
+      ],
+      "draft": "Yes, VENTOLIN HFA contient 200 doses et est muni d’un compteur de doses intégré affichant le nombre de doses qui restent dans l’inhalateur.",
+      "draft_claims": [
+        {
+          "statement": "VENTOLIN HFA contient 200 doses et est muni d’un compteur de doses intégré affichant le nombre de doses qui restent dans l’inhalateur.",
+          "chunk_id": "6b10b612ee7b66a0bf34ac68",
+          "quote_id": "quote-005",
+          "quote": "Préparation : On recommande, à titre d’essai, de vaporiser VENTOLIN HFA quatre fois dans l’air loin du visage avant de l’utiliser pour la première fois ou lorsque le produit n’a pas été employé pendant plus de 5 jours."
+        }
+      ],
+      "status": "insufficient_evidence",
+      "displayed": "J’ai trouvé des passages pertinents, mais les citations de la réponse générée n’ont pas pu être validées.",
+      "displayed_claims": [],
+      "review": {
+        "dose_count_supported": false,
+        "counter_absence_supported": false,
+        "outcome": "No answer"
+      }
+    },
+    {
+      "condition": "Normal search, citation prompt",
+      "prompt_sha256": "d69eaa377a277a2d41ad507ed4a7809d89fd5dbf39254b23381ccbe3094fa131",
+      "evidence_ids": [
+        "6b10b612ee7b66a0bf34ac32",
+        "6b10b612ee7b66a0bf34ac31",
+        "6b10b612ee7b66a0bf34ac54",
+        "6b10b612ee7b66a0bf34ac68",
+        "6b10b612ee7b66a0bf34ac2d"
+      ],
+      "quote_options": [
+        {
+          "quote_id": "quote-001",
+          "chunk_id": "6b10b612ee7b66a0bf34ac32",
+          "quote": "VENTOLIN HFA n’est pas doté d’un compteur de doses intégré affichant le nombre de doses qui restent\ndans l’inhalateur."
+        },
+        {
+          "quote_id": "quote-002",
+          "chunk_id": "6b10b612ee7b66a0bf34ac31",
+          "quote": "VENTOLIN HFA, salbutamol (sous forme de sulfate de salbutamol) Page 7 de 32\n6 Formes pharmaceutiques, teneurs, composition et conditionnement\nTableau 1 – Formes posologiques, teneurs et composition\nVoie d’administration\nForme\nposologique/teneur/com\nposition\nIngrédients non médicinaux\nInhalation orale Inhalateur pressurisé,\nsuspension / 100 mcg de\nsalbutamol (sous forme de\nsulfate de salbutamol)\nHFA-134a"
+        },
+        {
+          "quote_id": "quote-003",
+          "chunk_id": "6b10b612ee7b66a0bf34ac54",
+          "quote": "14\nÉtudes cliniques\n14.1\nÉtudes cliniques par indication\nDans le cadre de deux études menées à double insu avec répartition aléatoire, d’une durée de\n12 semaines, on a comparé VENTOLIN HFA (suspension) en inhalateur pressurisé (202 patients) à\nVENTOLIN en aérosol pour inhalation (préparation à base de CFC;"
+        },
+        {
+          "quote_id": "quote-004",
+          "chunk_id": "6b10b612ee7b66a0bf34ac68",
+          "quote": "VENTOLIN HFA se présente sous la ou les formes pharmaceutiques suivantes :\nVENTOLIN HFA se présente sous la forme d’un aérosol-doseur pressurisé qui libère chaque fois une\ndose de 100 mcg de salbutamol."
+        },
+        {
+          "quote_id": "quote-005",
+          "chunk_id": "6b10b612ee7b66a0bf34ac2d",
+          "quote": "Préparation : On recommande, à titre d’essai, de vaporiser VENTOLIN HFA quatre fois dans l’air loin du\nvisage avant de l’utiliser pour la première fois ou lorsque le produit n’a pas été employé pendant plus\nde 5 jours."
+        }
+      ],
+      "draft": "Yes, VENTOLIN HFA contient 200 doses et est muni d’un compteur de doses intégré affichant le nombre de doses restantes dans l’inhalateur.",
+      "draft_claims": [
+        {
+          "statement": "VENTOLIN HFA contient 200 doses et est muni d’un compteur de doses intégré affichant le nombre de doses restantes dans l’inhalateur.",
+          "chunk_id": "6b10b612ee7b66a0bf34ac68",
+          "quote_id": "quote-005",
+          "quote": "Préparation : On recommande, à titre d’essai, de vaporiser VENTOLIN HFA quatre fois dans l’air loin du visage avant de l’utiliser pour la première fois ou lorsque le produit n’a pas été employé pendant plus de 5 jours."
+        }
+      ],
+      "status": "insufficient_evidence",
+      "displayed": "J’ai trouvé des passages pertinents, mais les citations de la réponse générée n’ont pas pu être validées.",
+      "displayed_claims": [],
+      "review": {
+        "dose_count_supported": false,
+        "counter_absence_supported": false,
+        "outcome": "No answer"
+      }
+    },
+    {
+      "condition": "Normal search, one quote option per question part",
+      "prompt_sha256": "ed59cb0490c3b2d753d3116477bcb69c266982ef33cb61af400be7c9c3df2d13",
+      "evidence_ids": [
+        "6b10b612ee7b66a0bf34ac32",
+        "6b10b612ee7b66a0bf34ac31",
+        "6b10b612ee7b66a0bf34ac54",
+        "6b10b612ee7b66a0bf34ac68",
+        "6b10b612ee7b66a0bf34ac2d"
+      ],
+      "quote_options": [
+        {
+          "quote_id": "quote-001",
+          "chunk_id": "6b10b612ee7b66a0bf34ac32",
+          "quote": "VENTOLIN HFA est offert en format de 200 doses."
+        },
+        {
+          "quote_id": "quote-002",
+          "chunk_id": "6b10b612ee7b66a0bf34ac32",
+          "quote": "VENTOLIN HFA n’est pas doté d’un compteur de doses intégré affichant le nombre de doses qui restent\ndans l’inhalateur."
+        }
+      ],
+      "draft": "Yes, VENTOLIN HFA contient 200 doses et n'est pas doté d'un compteur de doses intégré affichant le nombre de doses restantes dans l'inhalateur.",
+      "draft_claims": [
+        {
+          "statement": "VENTOLIN HFA contient 200 doses.",
+          "chunk_id": "6b10b612ee7b66a0bf34ac32",
+          "quote_id": "quote-001",
+          "quote": "VENTOLIN HFA est offert en format de 200 doses."
+        },
+        {
+          "statement": "VENTOLIN HFA n'est pas doté d'un compteur de doses intégré affichant le nombre de doses restantes dans l'inhalateur.",
+          "chunk_id": "6b10b612ee7b66a0bf34ac32",
+          "quote_id": "quote-002",
+          "quote": "VENTOLIN HFA n’est pas doté d’un compteur de doses intégré affichant le nombre de doses qui restent dans l’inhalateur."
+        }
+      ],
+      "status": "answered",
+      "displayed": "VENTOLIN HFA contient 200 doses et n'est pas doté d'un compteur de doses intégré affichant le nombre de doses restantes dans l'inhalateur.",
+      "displayed_claims": [
+        {
+          "statement": "VENTOLIN HFA contient 200 doses.",
+          "chunk_id": "6b10b612ee7b66a0bf34ac32",
+          "quote_id": null,
+          "quote": "VENTOLIN HFA est offert en format de 200 doses.",
+          "document_title": "02 Ventolin Hfa Fr",
+          "agency": "Health Canada",
+          "page_number": 7
+        },
+        {
+          "statement": "VENTOLIN HFA n'est pas doté d'un compteur de doses intégré affichant le nombre de doses restantes dans l'inhalateur.",
+          "chunk_id": "6b10b612ee7b66a0bf34ac32",
+          "quote_id": null,
+          "quote": "VENTOLIN HFA n’est pas doté d’un compteur de doses intégré affichant le nombre de doses qui restent\ndans l’inhalateur.",
+          "document_title": "02 Ventolin Hfa Fr",
+          "agency": "Health Canada",
+          "page_number": 7
+        }
+      ],
+      "review": {
+        "dose_count_supported": true,
+        "counter_absence_supported": true,
+        "outcome": "Correct answer"
+      }
+    }
+  ],
+  "review_method": "AI review against page 7 of the French VENTOLIN monograph. A fact counts only if the displayed answer states it correctly and a validated quote supports it. The two facts are the dose count and the absence of a built-in dose counter."
+}

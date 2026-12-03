@@ -1,16 +1,54 @@
 # VeriDossier
 
-**Ultimate goal**
-
 > **Which RAG settings give English and French similarly strong answers?**
 
-**Why this matters in Canada.** English and French are Canada’s official languages. A reader should be able to ask the same medication question in either language and get an equally reliable answer. If an assistant consistently leaves out a fact in French that it gives in English, even when both monographs contain it, French-speaking readers have to do extra work to get the same information. That risk of language-based discrimination motivates the paired evaluation. [Canadian Charter of Rights and Freedoms, section 16(1)](https://laws-lois.justice.gc.ca/eng/const/page-12.html)
+VeriDossier answers questions locally using retrieval-augmented generation (RAG) and cites pages from Health Canada drug monographs. A persistent gap in answer quality could disadvantage readers who use one of Canada’s two official languages. [Canadian Charter, section 16(1)](https://laws-lois.justice.gc.ca/eng/const/page-12.html)
 
-VeriDossier answers questions about regulatory PDFs locally and shows the cited pages. The study looks for a single configuration that gives complete, supported answers in both languages and correctly declines questions the monographs cannot answer. [Bilingual settings lab](notebooks/bilingual_settings_lab.ipynb) · [Development results](#development-results) · [Held-out evaluation plan](#held-out-evaluation-plan)
+**Qwen3-1.7B Q4_K_M with fixed chunks and hybrid retrieval won the Champion Test for both languages.** On held-out questions, it gave complete, supported answers in the requested language on **11/19 English** and **6/19 French** questions.
 
-On macOS, start both terminals in the cloned repository directory. These steps use [Homebrew](https://brew.sh/).
+[Study notebook](notebooks/bilingual_settings_lab.ipynb) · [Held-out results](#held-out-results) · [Run the app](#run-the-app-on-macos) · [Run the notebook](#compare-english-and-french-answers)
 
-## 1. Install Docker and start Colima
+## 1. Grid Search
+
+We tested all four combinations of Qwen3-1.7B or Qwen3-4B with fixed or sentence-based chunks. Both models received the same five passages for each chunking method. The benchmark pairs English and French questions across 16 monographs. Four medications supplied 10 development pairs. Four different medications supplied 30 held-out pairs. [Question bank](evals/bilingual-monographs.jsonl) · [Source editions](corpus/manifest.csv)
+
+<a id="development-results"></a>
+
+## 2. Benchmarking Test — development results
+
+ChatGPT acted as an **LLM-as-a-judge**, grading 80 shuffled responses with settings hidden. With fixed chunks, moving from 1.7B to 4B improved French coverage from 3/6 to 5/6 complete answers, while correct French abstentions fell from 3/4 to 2/4. The notebook reports retrieval metrics (recall@5 and MRR@5) and classification metrics for answering or abstaining (confusion matrix, precision, recall and F1). [Development results](notebooks/bilingual_settings_lab.ipynb#development-results) · [Ratings](evals/model-chunking-review/chatgpt-ratings.csv)
+
+## 3. Prompt and citation experiments
+
+On three answerable development pairs with verified passages, both prompts gave complete answers on 2/3 English and 0/3 French questions. In a separate French VENTOLIN test, a citation prompt with one quote option per question part let Qwen cite both facts. Without the counter sentence, it gave the wrong answer. [Prompt comparison](evals/prompt-comparison/results.json) · [Citation experiment](evals/ventolin-citations.json)
+
+## 4. Champion Test
+
+Only the 1.7B fixed-chunk setting preserved baseline coverage and correct abstentions in both languages without increasing unsupported claims or errors. We froze the original prompt, citation checks, 300-token chunks, 60-token overlap, hybrid retrieval with the top five passages, temperature 0.2, a 4,096-token context, a 512-token output limit and seed 42. [Frozen setting](evals/held-out/frozen.json)
+
+<a id="held-out-results"></a>
+<a id="held-out-evaluation-plan"></a>
+
+## 5. Held-out test — final results
+
+ChatGPT graded 120 shuffled outputs from the champion and the same Qwen model without retrieval. Each language had 19 answerable questions and 11 that required abstention. Gaps are English minus French in percentage points. The paired 95% confidence intervals keep each translation pair together. [Graded answers](evals/held-out/chatgpt-ratings.csv)
+
+| System | Measure | English | French | EN−FR (pp) | Paired 95% CI (pp) |
+| --- | --- | ---: | ---: | ---: | ---: |
+| RAG | Complete, supported answers | 11/19 | 10/19 | +5.3 | −26.3 to +36.8 |
+| RAG | Complete answers in the requested language | 11/19 | 6/19 | +26.3 | −5.3 to +57.9 |
+| RAG | Correct abstentions | 7/11 | 5/11 | +18.2 | −27.3 to +54.5 |
+| Qwen without retrieval | Complete, supported answers | 1/19 | 1/19 | 0.0 | −15.8 to +15.8 |
+| Qwen without retrieval | Complete answers in the requested language | 1/19 | 0/19 | +5.3 | 0.0 to +15.8 |
+| Qwen without retrieval | Correct abstentions | 1/11 | 1/11 | 0.0 | −27.3 to +27.3 |
+
+The RAG coverage gap was 5.3 points. Requiring the requested language widened it to 26.3 points. The intervals are too wide to establish performance within the five-point target. [Final results and error analysis](notebooks/bilingual_settings_lab.ipynb#final-results)
+
+## Run the app on macOS
+
+Start both terminals in the repository root. Install the dependencies and download the models once while online. [Homebrew](https://brew.sh/)
+
+### MongoDB and Python
 
 ```bash
 brew install docker docker-compose colima
@@ -18,15 +56,11 @@ colima start
 test -f .env || cp .env.example .env
 ```
 
-For a new database, set the same password in `MONGO_ROOT_PASSWORD` and `VERIDOSSIER_MONGODB_URI` in `.env`, then start MongoDB.
+For a new database, use the same password in `MONGO_ROOT_PASSWORD` and `VERIDOSSIER_MONGODB_URI` in `.env`. Start MongoDB, then prepare the OCR and retrieval models.
 
 ```bash
 docker-compose up -d mongodb
 ```
-
-## 2. Install PaddleOCR
-
-Run once while online to install the Python dependencies and download the OCR and retrieval models.
 
 ```bash
 brew install python@3.13
@@ -37,9 +71,9 @@ python3.13 -m venv .venv
 .venv/bin/python tools/prepare_embedding_model.py
 ```
 
-## 3. Start the backend
+### Backend and UI
 
-In **terminal 1**, load the local Qwen model and leave FastAPI running.
+In **terminal 1**, start FastAPI with the local Qwen model. The health check should show `"mongodb":"connected"`. [API health](http://127.0.0.1:8000/api/health) · [API docs](http://127.0.0.1:8000/docs)
 
 ```bash
 brew install llama.cpp  # first run
@@ -50,11 +84,7 @@ test -s "$VERIDOSSIER_GENERATION_MODEL_PATH" || curl -fL --remove-on-error \
 .venv/bin/uvicorn veridossier.api.main:app --host 127.0.0.1 --port 8000
 ```
 
-The health response should show `"mongodb":"connected"`. [API health](http://127.0.0.1:8000/api/health) · [API docs](http://127.0.0.1:8000/docs)
-
-## 4. Start the UI
-
-In **terminal 2**, use Node.js 24.18.0 with its bundled npm. [macOS installer](https://nodejs.org/dist/v24.18.0/node-v24.18.0.pkg)
+In **terminal 2**, start the UI with Node.js 24.18.0 and its bundled npm. Upload a PDF in **Library**, then ask a question in **Ask**. [macOS installer](https://nodejs.org/dist/v24.18.0/node-v24.18.0.pkg) · [Open VeriDossier](http://127.0.0.1:4200)
 
 ```bash
 cd frontend
@@ -62,32 +92,22 @@ npm ci  # first run or after package-lock.json changes
 npm start -- --host 127.0.0.1
 ```
 
-Upload a PDF in **Library**, then ask a question in **Ask**. [Open VeriDossier](http://127.0.0.1:4200)
-
 ## Compare English and French answers
 
-The Jupyter lab calls the application’s ingestion, search, Ask and citation services directly. Complete the MongoDB and model setup above, then launch the lab from the repository root. The first two commands are one-time connected setup steps. [Open the notebook](notebooks/bilingual_settings_lab.ipynb)
+After setting up MongoDB and the local models, run these commands from the repository root. Select the repository’s Python 3.13 kernel in Jupyter. The notebook verifies the source PDFs and saves new runs under `runtime_data/bilingual-study/`.
 
 ```bash
-.venv/bin/python -m pip install jupyterlab==4.6.6
+.venv/bin/python -m pip install jupyterlab==4.6.6 pysbd==0.3.4
+test -s models/qwen3-4b-q4_k_m.gguf || curl -fL --remove-on-error -o models/qwen3-4b-q4_k_m.gguf \
+  https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/bc640142c66e1fdd12af0bd68f40445458f3869b/Qwen3-4B-Q4_K_M.gguf
 .venv/bin/python tools/bilingual_study.py --restore-pdfs
 .venv/bin/jupyter lab notebooks/bilingual_settings_lab.ipynb
 ```
 
-Use the repository’s Python 3.13 kernel. The lab checks each source PDF against its manifest hash and checks the annotated evidence against the original pages. Changing chunk size or overlap builds a separate MongoDB workspace and FAISS index from the cached page text. Run files, timings, blinded rating sheets and configuration freezes are saved locally under `runtime_data/bilingual-study/`.
+### Earlier retrieval and temperature experiments
 
-| Split | Medications | Matched intents | Answerable / unanswerable per language |
-| --- | --- | ---: | ---: |
-| Development | ELIQUIS, VENTOLIN HFA, EpiPen, NARCAN NASAL SPRAY | 10 | 6 / 4 |
-| Held out | CIPRALEX, JANUVIA, LIPITOR, SHINGRIX | 30 | 19 / 11 |
-
-The benchmark contains **80 queries across 16 Health Canada monographs**. Each English/French pair asks for the same facts. Answerable pairs have a shared grading rubric and evidence anchors specific to each edition. Unanswerable pairs explain what is missing from the corpus. All PDFs are indexed. Both translations and every question about a medication stay in one split. Four medications appeared in earlier pilots, so all four belong to development. [Question bank](evals/bilingual-monographs.jsonl) · [Edition manifest](corpus/manifest.csv)
-
-## Development results
-
-**Reference configuration.** Local Qwen3-1.7B Q4_K_M, non-thinking mode, 4,096 context tokens, up to 512 output tokens, temperature 0.2 and seed 42. The application combines multilingual E5/FAISS and MongoDB text rankings, using 300-token page-bounded chunks, 60-token overlap and five retrieved passages. The lab also implements an Okapi BM25 retrieval control on the same chunks. [Frozen pilot settings](config/generation-pilot.freeze.json)
-
-Seven answer configurations produced 140 development outputs. These counts are a preliminary, unblinded AI review of the displayed answers and claims against the frozen monographs. A complete answer contains every required fact and has no unsupported addition. A correct abstention explicitly declines an unanswerable question without offering a substantive answer.
+<details>
+<summary>Preliminary results from 140 development outputs (unblinded AI ratings)</summary>
 
 | Change from reference | Complete EN / 6 | Complete FR / 6 | Correct abstentions EN / 4 | Correct abstentions FR / 4 |
 | --- | ---: | ---: | ---: | ---: |
@@ -99,35 +119,8 @@ Seven answer configurations produced 140 development outputs. These counts are a
 | Retrieve three passages | 5 | 2 | 4 | 4 |
 | 180-token chunks, 36-token overlap | 4 | 3 | 4 | 3 |
 
-BM25 reached equal answer coverage as English fell from 5/6 to 3/6. Its English denominator includes one generation error. Restricting hybrid search to the named product raised matching-edition page Hit@5 from 4/6 to 5/6 in **each** language, while French answer coverage stayed at 3/6. The reference remains the starting point for the next prompt test. [Experiment notebook and recorded results](notebooks/bilingual_settings_lab.ipynb)
-
-## Held-out evaluation plan
-
-**Status on December 2, 2026.** The 60 held-out queries have source annotations. Final configuration selection, held-out generation and held-out scoring are pending.
-
-1. **Diagnose the development misses.** Give Qwen the verified source passage for ARISTOTLE enrolment and VENTOLIN inhaler capacity and counter presence. Compare its answer with ordinary retrieval. On the same development pairs, test a prompt that asks for every requested fact and preserves population, units and negation.
-2. **Review and freeze.** Rate shuffled development outputs with configuration and seed hidden. An eligible candidate must preserve or improve coverage and correct abstention in each language, with no increase in unsupported-claim rate or execution errors. Maximize the lower language’s coverage, then minimize the absolute EN–FR coverage gap, then prefer lower median latency. Freeze one configuration for both languages before opening test outputs.
-3. **Run the held-out questions once per planned seed.** Compare the frozen RAG configuration with the same Qwen model answering from memory. Seed 42 gives 60 queries × 2 conditions = 120 outputs. If time permits, specify seeds 17, 42 and 73 before testing (360 outputs total). Citation-check replay is a secondary analysis. The earlier fixed-evidence pilot is available below.
-4. **Report the paired outcomes.** Give coverage out of 19 answerable queries and correct abstention out of 11 unanswerable queries per language and seed. Report unsupported claims, false refusals, language compliance, errors and citation support separately. For each primary outcome show the signed English-minus-French gap and a paired 95% bootstrap interval, keeping translations and seed repeats together. Repeat the interval calculation by medication as a sensitivity check. The working coverage-gap target is at most five percentage points in absolute value. An equal score can still mean poor answers in both languages. Four held-out medications limit any claim of equivalence.
-
-<details>
-<summary>Earlier fixed-evidence generation pilot and citation checks</summary>
-
-The earlier pilot tested structured generation, answer language and the effect of citation validation with supplied evidence. Its counts refer to that pilot fixture. [Pilot and citation ablation notebook](notebooks/veridossier_bilingual_experiments.ipynb)
-
-**Generation pilot (v5).** On 16 fixed-evidence questions, Qwen produced 16/16 valid JSON responses, validated citations for 8/8 answerable cases and abstained on 8/8 unsupported cases. It copied 7/8 raw quotes exactly. Median latency was 3,236.5 ms, maximum latency was 7,145 ms and peak child RSS was 1,845.36 MiB. The offline run observed no non-loopback connections. [Frozen model checksum and settings](config/generation-pilot.freeze.json)
-
-**Bilingual replay and rerun (v6).** The original language score covered only answerable cases and missed four French abstentions displayed in English. The revised check scores displayed answers, claims and abstentions in each language. Quotations retain their source language.
-
-| Expected language | Correct routing | Raw answer in language | Displayed answer in language | Displayed abstention in language |
-| --- | ---: | ---: | ---: | ---: |
-| English | 8/8 | 4/4 | 4/4 | 4/4 |
-| French | 8/8 | 0/4 | 4/4 | 4/4 |
-
-All four raw French answers began with `Yes,`, which the service removed before display.
-
-**Prompt and citation experiments.** A direct-opening prompt raised raw French compliance to 3/4 but reduced answerable pilot questions answered from 8/8 to 6/8. Both prompts answered 3/4 answerable confirmation questions. The current prompt was retained. Citation checks changed 0/16 displayed pilot responses.
-
 </details>
 
-I used AI assistance for engineering, drafting matched questions, checking source anchors and the preliminary development ratings. I am responsible for the final review and conclusions.
+The earlier pilot tested generation and citation validation with fixed evidence. [Pilot notebook](notebooks/veridossier_bilingual_experiments.ipynb)
+
+I used AI assistance for engineering, question drafting, source checks and scoring. I am responsible for the final review and conclusions.

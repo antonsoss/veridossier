@@ -28,6 +28,7 @@ dependencies = [
 dev = [
     "httpx2==2.9.1",
     "pytest==9.1.1",
+    "pysbd==0.3.4",
     "reportlab==5.0.0",
 ]
 
