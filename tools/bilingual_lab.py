@@ -477,8 +477,8 @@ def held_out_summary(runs, sheet):
         for row in rows:
             row["coverage_in_language"] = row["coverage"] and row["language"]
         for metric, label in (
-            ("coverage", "Complete, supported answers"),
             ("coverage_in_language", "Complete answers in the requested language"),
+            ("coverage", "Complete, supported answers"),
             ("abstention", "Correct abstentions"),
         ):
             subset = [r for r in rows if r["answerable"] == (metric != "abstention")]

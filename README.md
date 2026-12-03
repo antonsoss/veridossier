@@ -2,9 +2,9 @@
 
 > **Which RAG settings give English and French similarly strong answers?**
 
-VeriDossier answers questions locally using retrieval-augmented generation (RAG) and cites pages from Health Canada drug monographs. A persistent gap in answer quality could disadvantage readers who use one of Canada’s two official languages. [Canadian Charter, section 16(1)](https://laws-lois.justice.gc.ca/eng/const/page-12.html)
+**On held-out questions, VeriDossier gave complete, supported answers in the requested language on 11/19 English and 6/19 French questions.** Qwen3-1.7B Q4_K_M with fixed chunks and Reciprocal Rank Fusion (RRF) was the only grid setting that met the development criteria. The study did not establish equally strong bilingual performance.
 
-**Qwen3-1.7B Q4_K_M with fixed chunks and hybrid retrieval won the Champion Test for both languages.** On held-out questions, it gave complete, supported answers in the requested language on **11/19 English** and **6/19 French** questions.
+VeriDossier answers questions locally using retrieval-augmented generation (RAG) and cites pages from Health Canada drug monographs. A persistent gap in answer quality could disadvantage readers who use one of Canada’s two official languages. [Canadian Charter, section 16(1)](https://laws-lois.justice.gc.ca/eng/const/page-12.html)
 
 [Study notebook](notebooks/bilingual_settings_lab.ipynb) · [Held-out results](#held-out-results) · [Run the app](#run-the-app-on-macos) · [Run the notebook](#compare-english-and-french-answers)
 
@@ -18,7 +18,7 @@ We tested two Qwen models (1.7B and 4B) with two chunking methods (fixed and sen
 
 ChatGPT graded 80 shuffled answers with the settings hidden (**LLM-as-a-judge**). Coverage is the share of answerable questions with a complete, supported answer in either language. With fixed chunks, 4B raised French coverage from 3/6 to 5/6, but correct French abstentions fell from 3/4 to 2/4. [Development results and classification metrics](notebooks/bilingual_settings_lab.ipynb#development-results) · [Ratings](evals/model-chunking-review/chatgpt-ratings.csv)
 
-**We kept Reciprocal Rank Fusion (RRF) as the default because BGE widened the gap in complete answers in the requested language.** On the same 10 development pairs, both settings started with 50 RRF candidates. BGE improved French passage ranking (MRR@5 rose from 0.625 to 0.750). Complete answers in French stayed at 3/6, while English rose from 5/6 to 6/6. [Follow-up reranking experiment](notebooks/bilingual_settings_lab.ipynb#reranking)
+**We kept RRF as the default because adding BGE gave no gain in complete French answers** (3/6 with either setting). On the same development pairs, BGE ranked French passages higher (MRR@5 rose from 0.625 to 0.750) and raised complete English answers from 5/6 to 6/6. [Follow-up reranking experiment](notebooks/bilingual_settings_lab.ipynb#reranking)
 
 ## 3. Prompt and citation experiments
 
@@ -33,18 +33,26 @@ Of the four Grid Search settings, only **Qwen3-1.7B Q4_K_M with fixed chunks and
 
 ## 5. Held-out test — final results
 
-ChatGPT graded 120 shuffled outputs with the system labels hidden. RAG and the Qwen-only control (no retrieved passages) each received 19 answerable and 11 unanswerable questions per language. The gap is English minus French in percentage points (pp). Each 95% confidence interval (CI) keeps the translation pairs together. [Graded answers](evals/held-out/chatgpt-ratings.csv)
+ChatGPT graded 120 shuffled outputs with the system labels hidden. Both systems received 19 answerable and 11 unanswerable questions per language. The gap is English minus French in percentage points (pp). Each 95% confidence interval (CI) keeps the translation pairs together. [Graded answers](evals/held-out/chatgpt-ratings.csv)
 
 | System | Measure | English | French | EN−FR (pp) | Paired 95% CI (pp) |
 | --- | --- | ---: | ---: | ---: | ---: |
-| RAG | Complete, supported answers | 11/19 | 10/19 | +5.3 | −26.3 to +36.8 |
 | RAG | Complete answers in the requested language | 11/19 | 6/19 | +26.3 | −5.3 to +57.9 |
+| RAG | Complete, supported answers | 11/19 | 10/19 | +5.3 | −26.3 to +36.8 |
 | RAG | Correct abstentions | 7/11 | 5/11 | +18.2 | −27.3 to +54.5 |
-| Qwen only | Complete, supported answers | 1/19 | 1/19 | 0.0 | −15.8 to +15.8 |
 | Qwen only | Complete answers in the requested language | 1/19 | 0/19 | +5.3 | 0.0 to +15.8 |
+| Qwen only | Complete, supported answers | 1/19 | 1/19 | 0.0 | −15.8 to +15.8 |
 | Qwen only | Correct abstentions | 1/11 | 1/11 | 0.0 | −27.3 to +27.3 |
 
-The five-point target applies to **coverage**. The observed gap was 5.3 points, and the interval was too wide to establish that the languages were within five points. Requiring the requested language widened the gap to 26.3 points. [Final results and error analysis](notebooks/bilingual_settings_lab.ipynb#final-results)
+The requested-language gap was 26.3 points. Counting complete answers in either language gave a 5.3-point coverage gap. Its interval was too wide to establish the five-point target.
+
+Qwen alone answered from memory. VeriDossier also used retrieved passages, a different prompt, citation checks and a fallback that can quote a passage. The comparison measures the combined effect of the full system. [Final results and error analysis](notebooks/bilingual_settings_lab.ipynb#final-results)
+
+### Runtime checks
+
+On an Apple M5 Max, peak process memory during the held-out replay was **2.90 GiB for English and 2.89 GiB for French** with RAG. Qwen alone peaked at **1.88 GiB** in both languages. These measurements cover Python and llama.cpp and exclude the MongoDB VM.
+
+All eight external connection probes were blocked. Python logged six connections during the replay, all to local MongoDB. [Measurements and connection log](evals/runtime-checks.json)
 
 ## Run the app on macOS
 

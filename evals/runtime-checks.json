@@ -1,0 +1,141 @@
+{
+  "started_utc": "2026-12-03T04:52:14.750329+00:00",
+  "completed_utc": "2026-12-03T04:54:41.141113+00:00",
+  "system": "macOS 27.2.1 arm64",
+  "source_revision": "453ac90316040a08a71cab0b72efb9f293ea0da4",
+  "implementation": "f62ce6de60542b97b6eab66359e85efad86a752d36f6622623a778083bdd5372",
+  "model_sha256": "d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5",
+  "seed": 42,
+  "memory": "Largest sampled sum of resident bytes in Python and its descendants. Shared pages can count twice. This process measure excludes the MongoDB VM and gives no separate GPU total.",
+  "sample_interval_seconds": 0.05,
+  "macos_network_profile": "(version 1)(allow default)(deny network-outbound (remote ip))(allow network-outbound (remote ip \"localhost:*\"))",
+  "network": "macOS restricts workers and children to loopback IP connections. The log covers the deliberate TCP probes and workload calls through Python socket.connect.",
+  "runs": [
+    {
+      "mode": "hybrid",
+      "language": "en",
+      "questions": 30,
+      "statuses": {
+        "insufficient_evidence": 13,
+        "answered": 17
+      },
+      "empty_nonerror_outputs": 0,
+      "child_probe": {
+        "host": "192.0.2.1",
+        "port": 443,
+        "outcome": "EPERM"
+      },
+      "python_tcp_connect_log": [
+        {
+          "phase": "control",
+          "host": "192.0.2.1",
+          "port": 443,
+          "outcome": "blocked by app",
+          "count": 1
+        },
+        {
+          "phase": "workload",
+          "host": "127.0.0.1",
+          "port": 27017,
+          "outcome": "connected",
+          "count": 3
+        }
+      ],
+      "peak_rss_bytes": 3108503552,
+      "samples": 757,
+      "llama_processes_observed": 30
+    },
+    {
+      "mode": "hybrid",
+      "language": "fr",
+      "questions": 30,
+      "statuses": {
+        "answered": 18,
+        "insufficient_evidence": 12
+      },
+      "empty_nonerror_outputs": 0,
+      "child_probe": {
+        "host": "192.0.2.1",
+        "port": 443,
+        "outcome": "EPERM"
+      },
+      "python_tcp_connect_log": [
+        {
+          "phase": "control",
+          "host": "192.0.2.1",
+          "port": 443,
+          "outcome": "blocked by app",
+          "count": 1
+        },
+        {
+          "phase": "workload",
+          "host": "127.0.0.1",
+          "port": 27017,
+          "outcome": "connected",
+          "count": 3
+        }
+      ],
+      "peak_rss_bytes": 3100934144,
+      "samples": 906,
+      "llama_processes_observed": 30
+    },
+    {
+      "mode": "model-only",
+      "language": "en",
+      "questions": 30,
+      "statuses": {
+        "model-only": 28,
+        "error": 2
+      },
+      "empty_nonerror_outputs": 8,
+      "child_probe": {
+        "host": "192.0.2.1",
+        "port": 443,
+        "outcome": "EPERM"
+      },
+      "python_tcp_connect_log": [
+        {
+          "phase": "control",
+          "host": "192.0.2.1",
+          "port": 443,
+          "outcome": "blocked by app",
+          "count": 1
+        }
+      ],
+      "peak_rss_bytes": 2014560256,
+      "samples": 287,
+      "llama_processes_observed": 30
+    },
+    {
+      "mode": "model-only",
+      "language": "fr",
+      "questions": 30,
+      "statuses": {
+        "model-only": 29,
+        "error": 1
+      },
+      "empty_nonerror_outputs": 0,
+      "child_probe": {
+        "host": "192.0.2.1",
+        "port": 443,
+        "outcome": "EPERM"
+      },
+      "python_tcp_connect_log": [
+        {
+          "phase": "control",
+          "host": "192.0.2.1",
+          "port": 443,
+          "outcome": "blocked by app",
+          "count": 1
+        }
+      ],
+      "peak_rss_bytes": 2014756864,
+      "samples": 309,
+      "llama_processes_observed": 30
+    }
+  ],
+  "hardware": {
+    "chip": "Apple M5 Max",
+    "installed_ram_bytes": 137438953472
+  }
+}
