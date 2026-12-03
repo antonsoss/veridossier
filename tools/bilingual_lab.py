@@ -49,7 +49,7 @@ def champion_settings(frozen):
             "Model",
             model,
             "Grid Search",
-            "With fixed chunks, 4B improved French coverage (3/6 to 5/6) but reduced correct abstentions (3/4 to 2/4). Quantization was fixed.",
+            "With fixed chunks, 4B gave five factually complete responses to French questions. Only one was in French. Quantization was fixed.",
         ),
         (
             "Chunking",
@@ -561,6 +561,8 @@ def comparison_summary(runs, worksheet):
             result[f"{lang.upper()} complete"] = (
                 f"{sum(r['coverage'] for r in positive)}/{len(positive)}"
             )
+            in_language = sum(r["coverage"] and r["language"] for r in positive)
+            result[f"{lang.upper()} complete in language"] = f"{in_language}/{len(positive)}"
             result[f"{lang.upper()} correct abstentions"] = (
                 f"{sum(r['abstention'] for r in negative)}/{len(negative)}"
             )

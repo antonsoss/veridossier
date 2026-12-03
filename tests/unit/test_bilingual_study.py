@@ -65,9 +65,11 @@ def test_coverage_pairs_translations_and_keeps_seed_repeats_together():
 
 def test_blind_review_keeps_errors_and_rejects_unrated_answers(tmp_path, monkeypatch):
     import csv
+    import json
 
     monkeypatch.setattr(study, "OUT", tmp_path)
     pair = study.load_bank()[0]
+    passage = {"chunk": "c", "product": pair["product"], "lang": "fr", "page": 1, "text": "source"}
     rows = [
         {
             "intent": pair["intent"],
@@ -78,7 +80,7 @@ def test_blind_review_keeps_errors_and_rejects_unrated_answers(tmp_path, monkeyp
             "status": "error" if lang == "en" else "answered",
             "answer": "",
             "claims": [],
-            "evidence": [],
+            "evidence": [{**passage, "bge_score": 2.1, "rrf_rank": 9}],
         }
         for lang in study.LANGS
     ]
@@ -98,6 +100,7 @@ def test_blind_review_keeps_errors_and_rejects_unrated_answers(tmp_path, monkeyp
     with sheet.open(encoding="utf-8-sig") as f:
         ratings = list(csv.DictReader(f))
     for r in ratings:
+        assert json.loads(r["passages"]) == [passage]
         r.update(
             response_kind="answer",
             all_facts="1",

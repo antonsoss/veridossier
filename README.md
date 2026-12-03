@@ -16,9 +16,9 @@ We tested two Qwen models (1.7B and 4B) with two chunking methods (fixed and sen
 
 ## 2. Benchmarking Test — development results
 
-ChatGPT graded 80 shuffled answers with the settings hidden (**LLM-as-a-judge**). Coverage is the share of answerable questions with a complete, supported answer in either language. With fixed chunks, 4B raised French coverage from 3/6 to 5/6, but correct French abstentions fell from 3/4 to 2/4. [Development results and classification metrics](notebooks/bilingual_settings_lab.ipynb#development-results) · [Ratings](evals/model-chunking-review/chatgpt-ratings.csv)
+ChatGPT graded 80 shuffled answers with the settings hidden (**LLM-as-a-judge**). Coverage is the share of answerable questions with a complete, supported answer in either language. With fixed chunks, moving from 1.7B to 4B raised factual coverage on French questions from 3/6 to 5/6. Complete answers written in French fell from 3/6 to 1/6, and correct French abstentions fell from 3/4 to 2/4. [Development results and classification metrics](notebooks/bilingual_settings_lab.ipynb#development-results) · [Ratings](evals/model-chunking-review/chatgpt-ratings.csv)
 
-**We kept RRF as the default because adding BGE gave no gain in complete French answers** (3/6 with either setting). On the same development pairs, BGE ranked French passages higher (MRR@5 rose from 0.625 to 0.750) and raised complete English answers from 5/6 to 6/6. [Follow-up reranking experiment](notebooks/bilingual_settings_lab.ipynb#reranking)
+**We kept RRF as the default because adding BGE gave no gain in complete French answers** (3/6 with either setting). Starting from the same 50 candidates per question, BGE ranked French passages higher (MRR@5 rose from 0.625 to 0.750) and raised complete English answers from 5/6 to 6/6. Passage scores in the original review worksheet could reveal the setting. [Follow-up reranking experiment](notebooks/bilingual_settings_lab.ipynb#reranking)
 
 ## 3. Prompt and citation experiments
 
@@ -44,7 +44,7 @@ ChatGPT graded 120 shuffled outputs with the system labels hidden. Both systems 
 | Qwen only | Complete, supported answers | 1/19 | 1/19 | 0.0 | −15.8 to +15.8 |
 | Qwen only | Correct abstentions | 1/11 | 1/11 | 0.0 | −27.3 to +27.3 |
 
-The requested-language gap was 26.3 points. Counting complete answers in either language gave a 5.3-point coverage gap. Its interval was too wide to establish the five-point target.
+Both versions received a complete, supported answer in their requested languages on **3/19 pairs**. Allowing answers in either language raised this to 6/19 pairs. The paired intervals measure variation across questions from four held-out medications. The study used one generation seed and one AI judge.
 
 Qwen alone answered from memory. VeriDossier also used retrieved passages, a different prompt, citation checks and a fallback that can quote a passage. The comparison measures the combined effect of the full system. [Final results and error analysis](notebooks/bilingual_settings_lab.ipynb#final-results)
 
@@ -52,7 +52,7 @@ Qwen alone answered from memory. VeriDossier also used retrieved passages, a dif
 
 On an Apple M5 Max, peak process memory during the held-out replay was **2.90 GiB for English and 2.89 GiB for French** with RAG. Qwen alone peaked at **1.88 GiB** in both languages. These measurements cover Python and llama.cpp and exclude the MongoDB VM.
 
-All eight external connection probes were blocked. Python logged six connections during the replay, all to local MongoDB. [Measurements and connection log](evals/runtime-checks.json)
+All eight external connection probes were blocked. Python logged six connections during the replay, all to local MongoDB. [Measurements and connection log](evals/runtime-checks.json) · [Replay instructions](#replay-the-runtime-checks)
 
 ## Run the app on macOS
 
@@ -114,7 +114,7 @@ npm start -- --host 127.0.0.1
 
 ## Compare English and French answers
 
-To reproduce the saved tables, use the project’s Python 3.13 environment with the dependencies above and restore the source PDFs. The notebook checks them against the question bank. Select the project’s Python kernel in Jupyter.
+The notebook opens with the saved results. To recalculate its tables, use the project’s Python 3.13 environment, restore the source PDFs, and run all cells with the default switches.
 
 ```bash
 .venv/bin/python -m pip install jupyterlab==4.6.6 pysbd==0.3.4
@@ -127,6 +127,19 @@ To generate new development answers, start MongoDB and prepare the local models 
 ```bash
 test -s models/qwen3-4b-q4_k_m.gguf || curl -fL --remove-on-error -o models/qwen3-4b-q4_k_m.gguf \
   https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/bc640142c66e1fdd12af0bd68f40445458f3869b/Qwen3-4B-Q4_K_M.gguf
+```
+
+### Replay the runtime checks
+
+On macOS, start local MongoDB and use the local Qwen3-1.7B model from setup. The replay checks the original embedding snapshot and its relative path. Run these commands from the repository root.
+
+```bash
+e5_revision=614241f622f53c4eeff9890bdc4f31cfecc418b3
+export VERIDOSSIER_EMBEDDING_MODEL_NAME="models/huggingface/hub/models--intfloat--multilingual-e5-small/snapshots/$e5_revision"
+.venv/bin/hf download intfloat/multilingual-e5-small --revision "$e5_revision" --cache-dir models/huggingface/hub \
+  model.safetensors modules.json 1_Pooling/config.json config.json sentence_bert_config.json \
+  tokenizer.json tokenizer_config.json special_tokens_map.json sentencepiece.bpe.model
+.venv/bin/python -m tools.runtime_checks
 ```
 
 ### Earlier retrieval and temperature experiments

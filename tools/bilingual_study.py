@@ -530,7 +530,14 @@ def blind_review(runs):
                 "pages": " | ".join(gold),
                 "answer": r["answer"],
                 "claims": json.dumps(r["claims"], ensure_ascii=False),
-                "passages": json.dumps(r["evidence"], ensure_ascii=False),
+                # Ranking signals can identify the reranker to the judge.
+                "passages": json.dumps(
+                    [
+                        {k: v for k, v in hit.items() if k in {"chunk", "product", "lang", "page", "text"}}
+                        for hit in r["evidence"]
+                    ],
+                    ensure_ascii=False,
+                ),
                 "response_kind": "",
                 "all_facts": "",
                 "unsupported_claim": "",
