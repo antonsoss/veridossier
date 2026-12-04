@@ -10,7 +10,7 @@ export interface QuestionRequest {
   response_language?: ResponseLanguage | null;
   agency_filters: string[];
   document_ids: string[];
-  limit: number;
+  limit?: number;
 }
 
 export interface EvidenceChunk {

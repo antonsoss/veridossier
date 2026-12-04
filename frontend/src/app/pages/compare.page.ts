@@ -247,7 +247,6 @@ export class ComparePage {
         response_language: this.comparisonForm.controls.responseLanguage.value,
         agencies: this.selectedAgencies(),
         document_ids: [],
-        limit: 5,
       })
       .subscribe({
         next: (response) => {

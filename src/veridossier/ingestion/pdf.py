@@ -15,6 +15,7 @@ import subprocess
 import sys
 from typing import Protocol
 
+from veridossier.champion import embedding_revision, embedding_source
 from veridossier.settings import Settings
 
 
@@ -80,8 +81,10 @@ class E5PassageTokenizer:
             ) from exc
 
         try:
+            source = embedding_source(model_name)
             tokenizer = AutoTokenizer.from_pretrained(
-                model_name,
+                source,
+                revision=embedding_revision(source),
                 local_files_only=local_files_only,
                 use_fast=True,
             )

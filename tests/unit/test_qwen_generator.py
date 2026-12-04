@@ -3,7 +3,9 @@
 import json
 from pathlib import Path
 
-from veridossier.generation.qwen import LocalQwenGenerator
+import pytest
+
+from veridossier.generation.qwen import GenerationUnavailableError, LocalQwenGenerator
 from veridossier.settings import Settings
 
 
@@ -20,6 +22,7 @@ def test_llama_command_runs_quiet_single_turn_generation(tmp_path: Path) -> None
     model_path = tmp_path / "qwen.gguf"
     settings = Settings(
         llama_command="/usr/local/bin/llama",
+        generation_model_ref="test-model",
         generation_model_path=model_path,
         generation_max_tokens=123,
     )
@@ -38,3 +41,18 @@ def test_llama_command_runs_quiet_single_turn_generation(tmp_path: Path) -> None
     assert command[command.index("--seed") + 1] == "42"
     assert command[command.index("--grammar-file") + 1] == "config/generation-answer.gbnf"
     assert command[command.index("-n") + 1] == "123"
+
+
+def test_default_grammar_is_available_outside_the_checkout(tmp_path, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    settings = Settings(_env_file=None, generation_model_ref="test-model")
+    command = LocalQwenGenerator(settings)._build_command("Return JSON.")
+    assert Path(command[command.index("--grammar-file") + 1]).is_file()
+
+
+def test_champion_rejects_different_weights_before_starting_llama(tmp_path: Path) -> None:
+    path = tmp_path / "qwen.gguf"
+    path.write_bytes(b"different model")
+    generator = LocalQwenGenerator(Settings(_env_file=None, generation_model_path=path))
+    with pytest.raises(GenerationUnavailableError, match="SHA-256"):
+        generator.generate("A question")

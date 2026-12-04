@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import ipaddress
 import json
 import shutil
@@ -13,6 +12,7 @@ from urllib.parse import urlparse
 
 from fastapi import Request
 
+from veridossier.champion import model_sha256
 from veridossier.settings import Settings
 
 
@@ -89,8 +89,8 @@ def approved_model_checksums(settings: Settings) -> dict[str, str | None]:
     return {
         "embedding": settings.embedding_model_checksum
         or _manifest_checksum(manifest, settings.embedding_model_name),
-        "generation": settings.generation_model_checksum
-        or _generation_file_checksum(settings)
+        "generation": _generation_file_checksum(settings)
+        or settings.generation_model_checksum
         or _manifest_checksum(manifest, settings.generation_model_ref),
     }
 
@@ -172,15 +172,11 @@ def _manifest_checksum(manifest: dict[str, Any], label: str) -> str | None:
 
 
 def _generation_file_checksum(settings: Settings) -> str | None:
-    model_path = settings.generation_model_path
+    model_path = settings.local_generation_model
     if model_path is None or not model_path.exists() or not model_path.is_file():
         return None
 
-    digest = hashlib.sha256()
-    with model_path.open("rb") as model_file:
-        for chunk in iter(lambda: model_file.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
+    return model_sha256(model_path)
 
 
 def _llama_command_available(command: str) -> bool:

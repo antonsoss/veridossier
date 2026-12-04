@@ -6,6 +6,8 @@ from pathlib import Path
 from pydantic import Field, PositiveInt, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from veridossier import champion
+
 
 class Settings(BaseSettings):
     """Settings that can be overridden with VERIDOSSIER_ environment variables."""
@@ -24,29 +26,29 @@ class Settings(BaseSettings):
     zero_egress: bool = True
     enforce_loopback_only: bool = True
     retain_query_text: bool = False
-    embedding_model_name: str = "intfloat/multilingual-e5-small"
+    embedding_model_name: str = champion.E5_MODEL
     embedding_model_local_files_only: bool = True
     embedding_model_auto_download: bool = False
     embedding_model_checksum: str | None = None
     embedding_batch_size: int = 32
     semantic_candidate_pool_size: int = 50
     hybrid_rrf_k: int = 60
-    reranker_enabled: bool = False
+    reranker_enabled: bool = champion.CONFIG.get("reranker_enabled", False)
     reranker_model_path: Path = Path("models/bge-reranker-v2-m3")
     reranker_candidate_pool_size: int = Field(default=50, ge=5, le=200)
-    retrieval_chunk_size_tokens: int = Field(default=300, ge=1)
-    retrieval_chunk_overlap_tokens: int = Field(default=60, ge=0)
+    retrieval_chunk_size_tokens: int = Field(default=champion.CONFIG["chunk"], ge=1)
+    retrieval_chunk_overlap_tokens: int = Field(default=champion.CONFIG["overlap"], ge=0)
     llama_command: str = "llama"
-    generation_model_ref: str = "ggml-org/Qwen3-1.7B-GGUF:Q4_K_M"
+    generation_model_ref: str = champion.QWEN_REF
     generation_model_path: Path | None = None
     generation_model_auto_download: bool = False
     generation_grammar_path: Path | None = Path("config/generation-answer.gbnf")
     generation_model_checksum: str | None = None
-    generation_max_evidence_passages: int = Field(default=5, ge=1, le=5)
-    generation_max_tokens: int = 512
-    generation_context_size: int = 4_096
-    generation_temperature: float = 0.2
-    generation_seed: int = 42
+    generation_max_evidence_passages: int = Field(default=champion.CONFIG["k"], ge=1, le=5)
+    generation_max_tokens: int = champion.CONFIG["output"]
+    generation_context_size: int = champion.CONFIG["context"]
+    generation_temperature: float = champion.CONFIG["temperature"]
+    generation_seed: int = champion.CONFIG["seed"]
     generation_timeout_seconds: int = 180
     frontend_dist_dir: Path = Path("frontend/dist/frontend/browser")
 
@@ -59,6 +61,22 @@ class Settings(BaseSettings):
                 "VERIDOSSIER_RETRIEVAL_CHUNK_SIZE_TOKENS."
             )
         return self
+
+    @property
+    def local_generation_model(self) -> Path | None:
+        """Prefer an explicit GGUF, then the installed or cached champion."""
+        if self.generation_model_path is not None:
+            return self.generation_model_path
+        if self.generation_model_ref != champion.QWEN_REF:
+            return None
+        if champion.QWEN_PATH.is_file():
+            return champion.QWEN_PATH
+        from huggingface_hub import try_to_load_from_cache
+
+        cached = try_to_load_from_cache(
+            champion.QWEN_REPO, champion.QWEN_FILENAME, revision=champion.QWEN_REVISION,
+        )
+        return Path(cached) if isinstance(cached, str) else champion.QWEN_PATH
 
     @property
     def document_storage_dir(self) -> Path:

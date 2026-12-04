@@ -29,6 +29,9 @@ describe('App', () => {
                 assets_local: true,
                 allowed_runtime_connections: ['127.0.0.1', 'localhost', 'local MongoDB', 'local llama.cpp'],
                 embedding_model: 'intfloat/multilingual-e5-small',
+                ranking_method: 'rrf',
+                reranking_candidates: null,
+                answer_passage_limit: 5,
                 retrieval_chunk_size_tokens: 300,
                 retrieval_chunk_overlap_tokens: 60,
                 generation_model: 'ggml-org/Qwen3-1.7B-GGUF:Q4_K_M',
@@ -55,7 +58,6 @@ describe('App', () => {
     expect(page.textContent).toContain('VeriDossier');
     expect(page.textContent).toContain('Library');
     expect(page.textContent).toContain('Ask');
-    expect(page.textContent).toContain('Compare');
     expect(page.textContent).toContain('About');
     expect(page.textContent).toContain('MongoDB connected');
     const privacy = page.querySelector<HTMLDetailsElement>('.privacy-card')!;
@@ -72,6 +74,7 @@ describe('App', () => {
       expect.stringMatching(/Sliding windows within each page.*Up to 300 tokens per chunk with a 60-token overlap\./s),
     ]);
     expect(entries).toContainEqual(['Answer model fingerprint (SHA-256)', 'a1b2'.repeat(16)]);
+    expect(entries).toContainEqual(['Passage ranking', expect.stringMatching(/RRF.*up to 5 passages/s)]);
     expect(page.querySelector<HTMLImageElement>('.as-logo-light')?.getAttribute('src')).toBe(
       '/brand/logo/as-shell-compact-light.svg',
     );

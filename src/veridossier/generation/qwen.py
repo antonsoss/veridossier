@@ -9,6 +9,7 @@ from json import JSONDecodeError
 from pathlib import Path
 from typing import Any
 
+from veridossier import champion
 from veridossier.domain.questions import GeneratedClaim
 from veridossier.settings import Settings
 
@@ -75,10 +76,7 @@ class LocalQwenGenerator:
         if command_name == "llama":
             command.append("cli")
 
-        if self._settings.generation_model_path:
-            command.extend(["-m", str(self._settings.generation_model_path)])
-        else:
-            command.extend(["-hf", self._settings.generation_model_ref])
+        command.extend(self._model_args())
 
         command.extend(
             [
@@ -97,6 +95,8 @@ class LocalQwenGenerator:
             ]
         )
         grammar_path = self._settings.generation_grammar_path
+        if grammar_path == Path("config/generation-answer.gbnf") and not grammar_path.is_file():
+            grammar_path = Path(__file__).resolve().parents[1] / "generation-answer.gbnf"
         if grammar_path is not None and grammar_path.exists():
             command.extend(["--grammar-file", str(grammar_path)])
         else:
@@ -114,6 +114,35 @@ class LocalQwenGenerator:
             ]
         )
         return command
+
+    def _model_args(self) -> list[str]:
+        settings = self._settings
+        path = settings.local_generation_model
+        if path is None:
+            return ["-hf", settings.generation_model_ref]
+
+        expected = settings.generation_model_checksum
+        if settings.generation_model_ref == champion.QWEN_REF:
+            expected = champion.FROZEN["model"]
+            if settings.generation_model_auto_download and settings.generation_model_path is None and not path.is_file():
+                from huggingface_hub import hf_hub_download
+
+                try:
+                    downloaded = hf_hub_download(
+                        champion.QWEN_REPO, champion.QWEN_FILENAME, revision=champion.QWEN_REVISION,
+                    )
+                    path = Path(downloaded)
+                except Exception as exc:
+                    raise GenerationUnavailableError("Could not prepare the frozen Qwen model.") from exc
+
+        if expected:
+            try:
+                actual = champion.model_sha256(path)
+            except OSError as exc:
+                raise GenerationUnavailableError(f"Cannot read the local Qwen model at {path}. See README setup.") from exc
+            if actual != expected:
+                raise GenerationUnavailableError(f"The Qwen model at {path} does not match the expected SHA-256.")
+        return ["-m", str(path)]
 
     def _resolved_llama_command(self) -> str:
         if self._settings.llama_command == "llama" and shutil.which("llama") is None:

@@ -268,9 +268,14 @@ def answers(config, retrieval, split="dev", reuse=True):
     expected["retrieval_run"] = retrieval["id"] if retrieval else None
     if reuse and (prior := cached(expected)):
         return prior
-    path, checksum = MODELS[config.get("model", SMALL)]
+    model = config.get("model", SMALL)
+    path, checksum = MODELS[model]
     settings = study.settings_for(config).model_copy(
-        update={"generation_model_path": study.ROOT / path}
+        update={
+            "generation_model_path": study.ROOT / path,
+            "generation_model_ref": study.FROZEN["model_reference"] if model == SMALL else "Qwen/Qwen3-4B-GGUF:Q4_K_M",
+            "generation_model_checksum": checksum,
+        }
     )
     if study.model_digest(settings.generation_model_path) != checksum:
         raise ValueError(f"Wrong model checksum for {path}")

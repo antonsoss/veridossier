@@ -9,7 +9,7 @@ export interface ComparisonRequest {
   response_language?: ResponseLanguage | null;
   agencies: string[];
   document_ids: string[];
-  limit: number;
+  limit?: number;
 }
 
 export interface AgencyComparison {

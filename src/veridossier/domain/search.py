@@ -2,6 +2,8 @@
 
 from pydantic import BaseModel, Field, field_validator
 
+from veridossier.champion import CONFIG
+
 
 class SearchRequest(BaseModel):
     """Hybrid retrieval request scoped to one local workspace."""
@@ -10,7 +12,7 @@ class SearchRequest(BaseModel):
     query: str = Field(min_length=1, max_length=2_000)
     agency_filters: list[str] = Field(default_factory=list)
     document_ids: list[str] = Field(default_factory=list)
-    limit: int = Field(default=5, ge=1, le=5)
+    limit: int = Field(default=CONFIG["k"], ge=1, le=5)
 
     @field_validator("query")
     @classmethod

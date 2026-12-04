@@ -67,6 +67,9 @@ def test_health_reports_connected_components(monkeypatch) -> None:
     assert body["generation_model"] == "ggml-org/Qwen3-1.7B-GGUF:Q4_K_M"
     assert body["retrieval_chunk_size_tokens"] == 300
     assert body["retrieval_chunk_overlap_tokens"] == 60
+    assert body["ranking_method"] == "rrf"
+    assert body["reranking_candidates"] is None
+    assert body["answer_passage_limit"] == 5
     assert "Content-Security-Policy" in response.headers
 
 
@@ -82,6 +85,8 @@ def test_local_runtime_rejects_non_loopback_hosts(monkeypatch) -> None:
 
 def test_system_status_reports_a_disconnected_database(monkeypatch) -> None:
     _stub_database(monkeypatch, status="disconnected")
+    settings = Settings(_env_file=None, reranker_enabled=True)
+    monkeypatch.setattr("veridossier.api.main.get_settings", lambda: settings)
 
     with TestClient(app) as client:
         response = client.get("/api/system/status")
@@ -89,6 +94,8 @@ def test_system_status_reports_a_disconnected_database(monkeypatch) -> None:
     assert response.status_code == 200
     assert response.json()["status"] == "degraded"
     assert response.json()["mongodb"] == "disconnected"
+    assert response.json()["ranking_method"] == "rrf+bge"
+    assert response.json()["reranking_candidates"] == 50
 
 
 def test_create_document_passes_pdf_bytes_and_metadata_to_store(monkeypatch) -> None:

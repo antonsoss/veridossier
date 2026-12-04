@@ -16,6 +16,7 @@ from bson.errors import InvalidId
 from pymongo import ASCENDING
 from pymongo.errors import OperationFailure
 
+from veridossier.champion import embedding_revision, embedding_source
 from veridossier.database import MongoDatabase
 from veridossier.domain.search import SearchRequest, SearchResponse, SearchResult
 from veridossier.retrieval.ranking import first_ranks, reciprocal_rank_fusion
@@ -83,11 +84,14 @@ class E5EmbeddingModel:
                 "sentence-transformers is not installed. Install the retrieval dependencies first."
             ) from exc
 
+        name = embedding_source(self._settings.embedding_model_name)
+        revision = embedding_revision(name)
         should_try_local_first = self._settings.embedding_model_local_files_only or download_if_missing
         if should_try_local_first:
             try:
                 self._model = SentenceTransformer(
-                    self._settings.embedding_model_name,
+                    name,
+                    revision=revision,
                     local_files_only=True,
                 )
                 return self._model
@@ -101,7 +105,8 @@ class E5EmbeddingModel:
 
         try:
             self._model = SentenceTransformer(
-                self._settings.embedding_model_name,
+                name,
+                revision=revision,
                 local_files_only=False,
             )
         except Exception as exc:  # pragma: no cover - depends on local model cache
@@ -189,6 +194,8 @@ class WorkspaceFaissIndex:
 
     def _signature(self, chunk_records: list[dict[str, Any]]) -> str:
         digest = hashlib.sha256()
+        if revision := embedding_revision(self._settings.embedding_model_name):
+            digest.update(f"embedding_revision={revision}\n".encode())
         digest.update(
             (
                 f"embedding_model={self._settings.embedding_model_name}\n"

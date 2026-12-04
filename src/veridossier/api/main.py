@@ -56,6 +56,9 @@ class SystemStatus(BaseModel):
     embedding_model: str
     retrieval_chunk_size_tokens: int
     retrieval_chunk_overlap_tokens: int
+    ranking_method: Literal["rrf", "rrf+bge"]
+    reranking_candidates: int | None
+    answer_passage_limit: int
     generation_model: str
     llama_command_available: bool
     model_checksums_recorded: bool
@@ -132,6 +135,9 @@ def build_status(request: Request) -> SystemStatus:
         local_model="loaded" if retrieval_service.is_model_loaded else "not_loaded",
         retrieval_chunk_size_tokens=settings.retrieval_chunk_size_tokens,
         retrieval_chunk_overlap_tokens=settings.retrieval_chunk_overlap_tokens,
+        ranking_method="rrf+bge" if settings.reranker_enabled else "rrf",
+        reranking_candidates=settings.reranker_candidate_pool_size if settings.reranker_enabled else None,
+        answer_passage_limit=settings.generation_max_evidence_passages,
         zero_egress=settings.zero_egress,
         **build_zero_egress_status(
             settings=settings,

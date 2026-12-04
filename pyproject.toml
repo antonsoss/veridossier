@@ -38,6 +38,9 @@ veridossier = "veridossier.app:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+veridossier = ["champion.json", "generation-answer.gbnf"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"

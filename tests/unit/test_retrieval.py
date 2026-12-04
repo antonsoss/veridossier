@@ -107,11 +107,12 @@ def test_hybrid_retrieval_filters_by_workspace_and_returns_debug_ranks(tmp_path)
     assert response.results[0].hybrid_rank == 1
 
 
-def test_e5_prepare_can_download_only_when_explicitly_enabled(monkeypatch) -> None:
+def test_e5_prepare_can_download_only_when_explicitly_enabled(monkeypatch, tmp_path) -> None:
     calls: list[bool] = []
 
     class FakeSentenceTransformer:
-        def __init__(self, model_name, *, local_files_only):
+        def __init__(self, model_name, *, revision, local_files_only):
+            assert revision == "614241f622f53c4eeff9890bdc4f31cfecc418b3"
             calls.append(local_files_only)
             if local_files_only:
                 raise OSError("model is not cached")
@@ -120,11 +121,12 @@ def test_e5_prepare_can_download_only_when_explicitly_enabled(monkeypatch) -> No
     fake_module.SentenceTransformer = FakeSentenceTransformer
     monkeypatch.setitem(sys.modules, "sentence_transformers", fake_module)
 
-    local_only_model = E5EmbeddingModel(Settings(embedding_model_auto_download=False))
+    monkeypatch.chdir(tmp_path)
+    local_only_model = E5EmbeddingModel(Settings(_env_file=None, embedding_model_auto_download=False))
     with pytest.raises(RetrievalUnavailableError):
         local_only_model.prepare()
 
-    dev_download_model = E5EmbeddingModel(Settings(embedding_model_auto_download=True))
+    dev_download_model = E5EmbeddingModel(Settings(_env_file=None, embedding_model_auto_download=True))
     dev_download_model.prepare()
 
     assert calls == [True, True, False]

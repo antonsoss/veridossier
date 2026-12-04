@@ -65,6 +65,8 @@ All eight external connection probes were blocked. Python logged six connections
 
 ## Run the app on macOS
 
+FastAPI uses the notebook’s frozen settings by default. It checks the local Qwen weights against the frozen SHA-256 and uses the same E5 revision for chunking and vector search. Angular shows the active ranking and passage limit under **Local processing**. [Frozen setting](evals/held-out/frozen.json)
+
 Start both terminals in the repository root. Install the dependencies and download the models once while online. [Homebrew](https://brew.sh/)
 
 ### MongoDB and Python
@@ -106,9 +108,8 @@ In **terminal 1**, start FastAPI with the local Qwen model. The health check sho
 
 ```bash
 brew install llama.cpp  # first run
-export VERIDOSSIER_GENERATION_MODEL_PATH=models/qwen3-1.7b-q4_k_m.gguf
-test -s "$VERIDOSSIER_GENERATION_MODEL_PATH" || curl -fL --remove-on-error \
-  -o "$VERIDOSSIER_GENERATION_MODEL_PATH" \
+test -s models/qwen3-1.7b-q4_k_m.gguf || curl -fL --remove-on-error \
+  -o models/qwen3-1.7b-q4_k_m.gguf \
   https://huggingface.co/ggml-org/Qwen3-1.7B-GGUF/resolve/daeb8e2d528a760970442092f6bf1e55c3b659eb/Qwen3-1.7B-Q4_K_M.gguf
 .venv/bin/uvicorn veridossier.api.main:app --host 127.0.0.1 --port 8000
 ```

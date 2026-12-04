@@ -46,6 +46,8 @@ describe('Answer language in Ask and Compare', () => {
       submitQuestion(page, language);
       const request = http.expectOne('/api/questions');
       expect(request.request.body.response_language).toBe(language);
+      expect(request.request.body.limit).toBeUndefined();
+      expect(request.request.body.document_ids).toEqual([]);
       request.flush({
         status: 'insufficient_evidence',
         response_language: language,

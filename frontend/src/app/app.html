@@ -55,6 +55,14 @@
           <dd>{{ status.loopback_only ? 'Local only' : 'Local restriction off' }}</dd>
           <dt>Retrieval model</dt>
           <dd>{{ status.embedding_model }}</dd>
+          <dt>Passage ranking</dt>
+          <dd>
+            Reciprocal Rank Fusion (RRF) combines keyword and vector search.
+            @if (status.ranking_method === 'rrf+bge') {
+              The BGE cross-encoder reranks up to {{ status.reranking_candidates }} candidates.
+            }
+            Qwen receives up to {{ status.answer_passage_limit }} passages.
+          </dd>
           <dt>PDF chunking</dt>
           <dd>
             Sliding windows within each page, using the retrieval model’s tokenizer.

@@ -16,6 +16,9 @@ export interface SystemStatus {
   assets_local: boolean;
   allowed_runtime_connections: string[];
   embedding_model: string;
+  ranking_method: 'rrf' | 'rrf+bge';
+  reranking_candidates: number | null;
+  answer_passage_limit: number;
   retrieval_chunk_size_tokens?: number;
   retrieval_chunk_overlap_tokens?: number;
   generation_model: string;

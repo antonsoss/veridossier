@@ -223,7 +223,6 @@ export class AskPage implements OnInit {
         response_language: this.questionForm.controls.responseLanguage.value,
         agency_filters: this.selectedAgencies(),
         document_ids: this.selectedDocumentIds(),
-        limit: 5,
       })
       .subscribe({
         next: (response) => {

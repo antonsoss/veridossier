@@ -4,6 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+from veridossier.champion import CONFIG
 from veridossier.domain.evidence import EvidenceChunk
 from veridossier.language import LanguageCode
 
@@ -19,7 +20,7 @@ class QuestionRequest(BaseModel):
     response_language: LanguageCode | None = None
     agency_filters: list[str] = Field(default_factory=list)
     document_ids: list[str] = Field(default_factory=list)
-    limit: int = Field(default=5, ge=1, le=5)
+    limit: int = Field(default=CONFIG["k"], ge=1, le=5)
 
     @field_validator("question")
     @classmethod
