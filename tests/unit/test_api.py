@@ -1,11 +1,13 @@
 """Tests for the FastAPI status and document ingestion contracts."""
 
 from datetime import UTC, date, datetime
+from pathlib import Path
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from veridossier.api.main import app
+from veridossier.api.main import AngularStaticFiles, app
 from veridossier.database import MongoDatabase
 from veridossier.domain.comparisons import AgencyComparison, ComparisonResponse
 from veridossier.domain.documents import DocumentDetail, DocumentSummary, PassageResponse
@@ -16,6 +18,28 @@ from veridossier.retrieval.service import HybridRetrievalService, RetrievalUnava
 from veridossier.settings import Settings
 from veridossier.storage.evidence import EvidenceNotFoundError
 from veridossier.storage.documents import DocumentStore, DuplicateDocumentError
+
+
+def test_angular_deep_links_and_static_assets(tmp_path: Path) -> None:
+    shell = "<html><app-root></app-root></html>"
+    (tmp_path / "index.html").write_text(shell)
+    (tmp_path / "app.css").write_text("body { margin: 0 }")
+    server = FastAPI()
+    server.mount("/", AngularStaticFiles(directory=tmp_path, html=True))
+    client = TestClient(server)
+
+    for path in ("/", "/library", "/library/", "/ask?q=test", "/compare", "/about"):
+        response = client.get(path)
+        assert response.status_code == 200
+        assert response.text == shell
+        assert response.headers["content-type"].startswith("text/html")
+        assert response.headers["cache-control"] == "no-cache"
+    head = client.head("/library")
+    assert head.status_code == 200 and head.content == b""
+    assert client.get("/app.css").headers["content-type"].startswith("text/css")
+    assert client.get("/api/missing").status_code == 404
+    assert client.get("/brand/missing.svg").status_code == 404
+    assert client.post("/library").status_code == 405
 
 
 def _stub_database(monkeypatch, *, status: str = "connected") -> None:

@@ -122,6 +122,14 @@ npm ci  # first run or after package-lock.json changes
 npm start -- --host 127.0.0.1
 ```
 
+### Load the 16 study monographs
+
+With FastAPI running, run this from the repository root. It adds all eight English–French pairs to the default Library with Health Canada as the agency, the revision date and the source PDF URL. It downloads any missing PDFs, checks their hashes and verifies the detected languages. Rerunning skips editions already in the Library.
+
+```bash
+.venv/bin/python -m tools.upload_monographs
+```
+
 ## Compare English and French answers
 
 The notebook opens with the saved results. To recalculate its tables, use the project’s Python 3.13 environment, restore the source PDFs, and run all cells with the default switches.

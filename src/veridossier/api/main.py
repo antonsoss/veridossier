@@ -12,6 +12,7 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+from starlette.types import Scope
 
 from veridossier.database import MongoDatabase
 from veridossier.domain.comparisons import ComparisonRequest, ComparisonResponse
@@ -319,6 +320,17 @@ def get_evidence(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
 
 
+class AngularStaticFiles(StaticFiles):
+    """Serve the app shell for Angular pages opened directly or refreshed."""
+
+    async def get_response(self, path: str, scope: Scope) -> Response:
+        if path in {".", "index.html", "library", "ask", "compare", "about"}:
+            response = await super().get_response("index.html", scope)
+            response.headers["Cache-Control"] = "no-cache"
+            return response
+        return await super().get_response(path, scope)
+
+
 frontend_dist_dir = get_settings().frontend_dist_dir
 if frontend_dist_dir.exists():
-    app.mount("/", StaticFiles(directory=str(frontend_dist_dir), html=True), name="frontend")
+    app.mount("/", AngularStaticFiles(directory=frontend_dist_dir, html=True), name="frontend")
