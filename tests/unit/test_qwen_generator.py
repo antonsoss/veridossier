@@ -9,6 +9,30 @@ from veridossier.generation.qwen import GenerationUnavailableError, LocalQwenGen
 from veridossier.settings import Settings
 
 
+@pytest.mark.parametrize("echo", ["", "full", "truncated"])
+def test_reads_the_complete_model_reply(echo):
+    model = LocalQwenGenerator(Settings())
+    prompt = 'Read this source.\n{"answer":"Source text","claims":[]}'
+    reply = '{"answer":"Réponse du modèle","claims":[]}'
+    if echo:
+        shown = prompt if echo == "full" else prompt[:10] + " ... (truncated)"
+        reply = f"Loading model...\n> {shown}\n{reply}\n\nExiting...\n"
+    assert model._parse_output(reply, prompt).answer == "Réponse du modèle"
+
+
+@pytest.mark.parametrize("reply", [
+    '{"answer":"Incomplete","claims":[{"statement":"Only a fragment","chunk_id":"1","quote":"Source"}',
+    '{"statement":"Only a claim","chunk_id":"1","quote":"Source"}',
+    '{"answer":"Missing claims"}',
+    "",
+])
+def test_rejects_partial_or_missing_model_reply(reply):
+    model = LocalQwenGenerator(Settings())
+    prompt = 'Read the passage:\n{"answer":"Source text","claims":[]}'
+    with pytest.raises(GenerationUnavailableError, match="complete"):
+        model._parse_output(f"\n> {prompt}\n{reply}\nExiting...\n", prompt)
+
+
 def test_proposal_generation_defaults_are_pinned() -> None:
     settings = Settings()
 

@@ -9,7 +9,7 @@ import pytest
 
 from veridossier.domain.search import SearchRequest
 from veridossier.retrieval.ranking import first_ranks, reciprocal_rank_fusion
-from veridossier.retrieval.references import extract_regulatory_references
+from veridossier.retrieval.references import extract_regulatory_references, keyword_search_text
 from veridossier.retrieval.service import E5EmbeddingModel, HybridRetrievalService, RetrievalUnavailableError
 from veridossier.settings import Settings
 
@@ -29,6 +29,32 @@ def test_reciprocal_rank_fusion_rewards_passages_seen_by_multiple_retrievers() -
 
 def test_first_ranks_uses_the_first_observed_position() -> None:
     assert first_ranks(["a", "b", "a"]) == {"a": 1, "b": 2}
+
+
+@pytest.mark.parametrize(("query", "expected"), [
+    ("Quand le rapport AX-23 a-t-il été publié ?", 'Quand le rapport "AX-23" a-t-il été publié ?'),
+    ("Compare AX-23 and BY-18", "Compare AX-23 and BY-18"),
+    ('When did "AX-23" start?', 'When did "AX-23" start?'),
+    ("Check the 10-12 year follow-up", "Check the 10-12 year follow-up"),
+])
+def test_keyword_search_preserves_identifiers(query, expected):
+    assert keyword_search_text(query) == expected
+
+
+@pytest.mark.parametrize(("query", "language"), [
+    ("Where are the samples stored?", "en"), ("Où sont conservés les échantillons ?", "fr"),
+])
+def test_keyword_search_analyzes_terms_without_filtering_documents(monkeypatch, query, language):
+    db = FakeMongoDatabase([], [])
+    captured = []
+    def record(criteria, projection):
+        captured.append(criteria)
+        return FakeCursor([])
+    monkeypatch.setattr(db.database.chunks, "find", record)
+    service = HybridRetrievalService(db, Settings())
+    service._keyword_results(request=SearchRequest(workspace_id="demo", query=query),
+                             document_object_ids=[], lane_depth=20)
+    assert captured == [{"workspace_id": "demo", "$text": {"$search": query, "$language": language}}]
 
 
 def test_extract_regulatory_references_finds_life_sciences_anchors() -> None:

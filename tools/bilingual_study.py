@@ -152,6 +152,8 @@ def settings_for(cfg):
         reranker_enabled=cfg.get("reranker_enabled", False),
         reranker_candidate_pool_size=cfg.get("reranker_candidate_pool_size", 50),
         hybrid_rrf_k=60,
+        # Replay the frozen study with MongoDB's original query analyzer.
+        analyze_keyword_queries=False,
         semantic_candidate_pool_size=50,
         embedding_model_auto_download=False,
         embedding_model_local_files_only=True,

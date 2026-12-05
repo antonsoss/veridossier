@@ -86,6 +86,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         generator=qwen_generator,
         citation_validator=CitationValidator(app.state.evidence_store),
         settings=settings,
+        expand_query=qwen_generator.search_terms,
     )
     app.state.comparison_service = ComparisonService(app.state.question_answering_service)
     if settings.embedding_model_auto_download:
@@ -280,12 +281,21 @@ def search_evidence(search_request: SearchRequest, request: Request) -> SearchRe
 def answer_question(question_request: QuestionRequest, request: Request) -> QuestionResponse:
     """Generate a locally supported answer with validated citations."""
     try:
-        language = resolve_response_language(
-            question_request.question, question_request.response_language, request.headers.get("accept-language", "")
+        fallback_language = (
+            question_request.history[-1].response_language
+            if question_request.history else request.headers.get("accept-language", "")
         )
-        return request.app.state.question_answering_service.answer(
+        language = resolve_response_language(question_request.question, question_request.response_language, fallback_language)
+        response = request.app.state.question_answering_service.answer(
             question_request.model_copy(update={"response_language": language})
         )
+        if question_request.history and response.status == "insufficient_evidence":
+            follow_up = (
+                "Which source or detail would you like me to check?"
+                if language == "en" else "Quelle source ou quel détail voulez-vous que je vérifie ?"
+            )
+            response.answer += f"\n\n{follow_up}"
+        return response
     except (RetrievalUnavailableError, GenerationUnavailableError) as exc:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
 

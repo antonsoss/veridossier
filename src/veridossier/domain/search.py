@@ -3,6 +3,7 @@
 from pydantic import BaseModel, Field, field_validator
 
 from veridossier.champion import CONFIG
+from veridossier.language import LanguageCode
 
 
 class SearchRequest(BaseModel):
@@ -10,6 +11,7 @@ class SearchRequest(BaseModel):
 
     workspace_id: str = Field(min_length=1, max_length=120)
     query: str = Field(min_length=1, max_length=2_000)
+    query_language: LanguageCode | None = None
     agency_filters: list[str] = Field(default_factory=list)
     document_ids: list[str] = Field(default_factory=list)
     limit: int = Field(default=CONFIG["k"], ge=1, le=5)

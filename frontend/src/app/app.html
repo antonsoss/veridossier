@@ -48,7 +48,7 @@
       <details class="privacy-card" [class.verified]="status.privacy_status === 'verified'">
         <summary>
           {{ status.privacy_status === 'verified' ? 'Local processing' : 'Privacy needs attention' }}
-          <span>Question history is {{ status.query_retention === 'disabled' ? 'off' : 'on' }}.</span>
+          <span>Saving question history is {{ status.query_retention === 'disabled' ? 'off' : 'on' }}.</span>
         </summary>
         <dl>
           <dt>Connections</dt>

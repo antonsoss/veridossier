@@ -4,16 +4,17 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from time import perf_counter
 
 from veridossier.domain.evidence import EvidenceChunk
-from veridossier.domain.questions import GeneratedClaim, GenerationTimings, QuestionRequest, QuestionResponse
+from veridossier.domain.questions import GeneratedClaim, GenerationTimings, QuestionRequest, QuestionResponse, ValidatedClaim
 from veridossier.domain.search import SearchRequest
 from veridossier.evidence.validation import CitationValidationError, CitationValidator
-from veridossier.generation.qwen import LocalQwenGenerator
+from veridossier.generation.qwen import GenerationUnavailableError, InvalidModelReply, LocalQwenGenerator
 from veridossier.language import ENGLISH_WORDS, FRENCH_WORDS, LanguageCode, resolve_response_language
-from veridossier.retrieval.service import HybridRetrievalService
+from veridossier.retrieval.service import HybridRetrievalService, RetrievalUnavailableError
 from veridossier.settings import Settings
 
 
@@ -31,14 +32,32 @@ _QUESTION_STOP_WORDS = ENGLISH_WORDS | FRENCH_WORDS | frozenset(
     "who what where why how does do did which quel quelle quels quelles quand "
     "pourquoi comment combien doit doivent mais".split()
 )
+_SECTION_HEADING = re.compile(r"(?m)^[^\n:]{1,90}:[ \t]*$")
+_MAX_SECTION_QUOTE = 480
+_QUANTITY = re.compile(
+    r"(?<!\w)(\d+(?:[.,]\d+)*)(?:\s*(%|°[CF]|(?:[mkµμun]?g|[mdcµμu]?L)\b))?",
+    re.IGNORECASE,
+)
+
+
+def _quantities(text: str) -> set[tuple[str, str]]:
+    """Collect written numbers and explicit mass, volume or temperature units."""
+    quantities = set()
+    for number, unit in _QUANTITY.findall(text):
+        quantities.add((number, ""))
+        if unit:
+            quantities.add((number, unit.casefold().replace("μ", "u")))
+    return quantities
 
 
 @dataclass(frozen=True)
 class AnswerWording:
     prompt_language: str
+    citation_revision: str
     no_evidence: str
     insufficient: str
     invalid_citations: str
+    invalid_reply: str
     extractive_answer: str
     extractive_claim: str
 
@@ -46,17 +65,29 @@ class AnswerWording:
 ANSWER_WORDING = {
     "en": AnswerWording(
         prompt_language="English",
+        citation_revision=(
+            "State the requested fact in English without restating the question. If a short phrase is enough, "
+            "use it in both answer and statement. Choose a quote that proves it. For a city, for example, "
+            "write the city name in answer and statement."
+        ),
         no_evidence=NO_RETRIEVED_EVIDENCE_MESSAGE,
         insufficient=INSUFFICIENT_EVIDENCE_MESSAGE,
         invalid_citations=CITATION_VALIDATION_FAILED_MESSAGE,
+        invalid_reply="The model did not return a complete, verifiable answer. You can review the retrieved passages below.",
         extractive_answer='The strongest retrieved evidence states: "{quote}"',
         extractive_claim="The quotation comes from the selected documents.",
     ),
     "fr": AnswerWording(
         prompt_language="French (français)",
+        citation_revision=(
+            "Donne le fait demandé en français, sans reformuler la question. Si un groupe de mots suffit, "
+            "emploie ce groupe de mots dans answer et dans statement. Choisis une citation qui le prouve. "
+            "Pour une ville, par exemple, écris le nom de la ville dans answer et statement."
+        ),
         no_evidence="Je n’ai trouvé aucun passage pertinent dans les documents sélectionnés pour répondre à cette question.",
         insufficient="Les éléments de preuve validés dans les documents sélectionnés ne suffisent pas pour répondre à cette question.",
         invalid_citations="J’ai trouvé des passages pertinents, mais les citations de la réponse générée n’ont pas pu être validées.",
+        invalid_reply="Le modèle n’a pas produit de réponse complète et vérifiable. Vous pouvez consulter les passages ci-dessous.",
         extractive_answer="Selon le passage le plus pertinent, « {quote} »",
         extractive_claim="La citation provient des documents sélectionnés.",
     ),
@@ -82,23 +113,67 @@ class QuestionAnsweringService:
         generator: LocalQwenGenerator,
         citation_validator: CitationValidator,
         settings: Settings,
+        expand_query: Callable[[str], str] | None = None,
     ) -> None:
         self._retrieval_service = retrieval_service
         self._generator = generator
         self._citation_validator = citation_validator
         self._settings = settings
+        self._expand_query = expand_query
 
     def answer(self, request: QuestionRequest) -> QuestionResponse:
         """Retrieve evidence, run local Qwen, and return a supported answer or abstention."""
         started_at = perf_counter()
         language = resolve_response_language(request.question, request.response_language)
-        wording = ANSWER_WORDING[language]
 
+        history = [
+            {"user": turn.question[:200], "assistant": turn.answer[:200]}
+            for turn in request.history or []
+        ]
+        query = request.question
+        if history:
+            # Lead with the current question. Short excerpts keep the older subject
+            # available for pronouns without filling the retrieval query with dialogue.
+            recent = history[-1]
+            context = [recent["user"], recent["assistant"], *(turn["user"] for turn in reversed(history[:-1]))]
+            query = "\n".join([query, *context])[:2_000]
+        first = self._answer_once(request, language, history, query)
+        if first.status != "insufficient_evidence" or not first.evidence or self._expand_query is None:
+            return first
+
+        rewrite_start = perf_counter()
+        try:
+            terms = self._expand_query(query)
+            rewrite_ms = self._elapsed_ms(rewrite_start)
+            if not terms or terms.casefold() == query.casefold():
+                first.timings_ms.generation_ms += rewrite_ms
+                first.timings_ms.total_ms = self._elapsed_ms(started_at)
+                return first
+            retry = self._answer_once(request, language, history, terms, expanded=True)
+        except (GenerationUnavailableError, RetrievalUnavailableError):
+            first.timings_ms.total_ms = self._elapsed_ms(started_at)
+            return first
+        result = retry if retry.status == "answered" else first
+        result.timings_ms = GenerationTimings(
+            retrieval_ms=first.timings_ms.retrieval_ms + retry.timings_ms.retrieval_ms,
+            generation_ms=first.timings_ms.generation_ms + rewrite_ms + retry.timings_ms.generation_ms,
+            validation_ms=first.timings_ms.validation_ms + retry.timings_ms.validation_ms,
+            total_ms=self._elapsed_ms(started_at),
+        )
+        return result
+
+    def _answer_once(
+        self, request: QuestionRequest, language: LanguageCode, history: list[dict[str, str]],
+        query: str, *, expanded: bool = False,
+    ) -> QuestionResponse:
+        started_at = perf_counter()
+        wording = ANSWER_WORDING[language]
         retrieval_started_at = perf_counter()
         search_response = self._retrieval_service.search(
             SearchRequest(
                 workspace_id=request.workspace_id,
-                query=request.question,
+                query=query,
+                query_language=resolve_response_language(request.question, accept_language=language),
                 agency_filters=request.agency_filters,
                 document_ids=request.document_ids,
                 limit=min(request.limit, self._settings.generation_max_evidence_passages),
@@ -118,16 +193,61 @@ class QuestionAnsweringService:
             )
 
         generation_started_at = perf_counter()
-        quote_options = self._build_quote_options(request.question, evidence)
-        generated_answer = self._generator.generate(
-            self._build_prompt(request.question, evidence, quote_options, language)
-        )
+        quote_terms = f"{request.question} {query}" if expanded else request.question
+        quote_options = self._build_quote_options(quote_terms, evidence)
+        prompt_question = request.question
+        if history:
+            prompt_question = (
+                "Use the conversation to resolve references in the latest question. "
+                "Use only the evidence packet to support the answer. A new subject overrides earlier topics. "
+                "If a reference is still ambiguous, ask what needs clarifying, with empty claims. "
+                "Do not repeat the user's question.\nEarlier messages (oldest first):\n"
+                + json.dumps(history, ensure_ascii=False)
+                + "\nLatest question to answer:\n" + request.question
+            )
+        prompt_evidence = evidence
+        if expanded:
+            # Show exactly the passages the retry can cite. Keep full chunks for validation and the UI.
+            selected = {option.chunk_id: option.quote for option in quote_options}
+            prompt_evidence = [
+                chunk.model_copy(update={"passage_text": selected[chunk.chunk_id]})
+                for chunk in evidence if chunk.chunk_id in selected
+            ]
+        prompt = self._build_prompt(prompt_question, prompt_evidence, quote_options, language)
+        if expanded:
+            prompt += ("\nUse the quote that explicitly connects the requested entity to the requested fact. "
+                       "Distinguish an individual case from a group. If no quote does so, abstain."
+                       "\nKeep the answer short. When the quote is in the requested language, use its exact words "
+                       "for the answer and the claim. Include only the words that answer the question.")
+        try:
+            generated_answer = self._generator.generate(prompt)
+        except InvalidModelReply:
+            return self._insufficient_response(
+                evidence=evidence,
+                retrieval_ms=retrieval_ms,
+                generation_ms=self._elapsed_ms(generation_started_at),
+                validation_ms=0,
+                total_started_at=started_at,
+                language=language,
+                message=wording.invalid_reply,
+            )
         generation_ms = self._elapsed_ms(generation_started_at)
 
         # A non-empty answer without claims is the model's abstention signal. Do not
         # turn it into an extractive answer: that would erase the distinction between
         # "the evidence does not answer this" and "the evidence supports this".
-        if generated_answer.answer.strip() and not generated_answer.claims:
+        if (expanded or generated_answer.answer.strip()) and not generated_answer.claims:
+            reply = generated_answer.answer.strip()
+            if request.history is not None and reply.endswith("?") and reply.casefold() != request.question.casefold():
+                return QuestionResponse(
+                    status="clarification_needed",
+                    response_language=language,
+                    answer=generated_answer.answer.strip(),
+                    timings_ms=GenerationTimings(
+                        retrieval_ms=retrieval_ms, generation_ms=generation_ms,
+                        validation_ms=0, total_ms=self._elapsed_ms(started_at),
+                    ),
+                )
             return self._insufficient_response(
                 evidence=evidence,
                 retrieval_ms=retrieval_ms,
@@ -150,7 +270,7 @@ class QuestionAnsweringService:
             )
         except CitationValidationError:
             validation_ms = self._elapsed_ms(validation_started_at)
-            fallback_response = self._extractive_fallback_response(
+            fallback_response = None if expanded else self._extractive_fallback_response(
                 question=request.question,
                 language=language,
                 evidence=evidence,
@@ -174,11 +294,35 @@ class QuestionAnsweringService:
                 message=wording.invalid_citations,
             )
 
+        answer_text = self._display_answer_text(generated_answer)
+        supported = self._claims_have_textual_support(validated_claims, answer_text)
         validation_ms = self._elapsed_ms(validation_started_at)
-        if not self._claims_have_textual_support(
-            claims=generated_answer.claims,
-            evidence=evidence,
+        # The live pipeline can revise a paraphrase against its already verified sources.
+        # Leave numerical mismatches and failed repairs to the normal search retry.
+        if (
+            not supported and answer_text and not expanded and self._expand_query is not None
+            and self._quantities_have_support(validated_claims, answer_text)
         ):
+            revision_started_at = perf_counter()
+            try:
+                revision = self._generator.generate(f"{prompt}\n{wording.citation_revision}")
+            except GenerationUnavailableError:
+                revision = None
+            generation_ms += self._elapsed_ms(revision_started_at)
+            if revision is not None and revision.claims:
+                validation_started_at = perf_counter()
+                revised_text = self._display_answer_text(revision)
+                revised_claims = self._validate_revision(
+                    revision.claims, revised_text, validated_claims, quote_options, evidence, request.workspace_id,
+                )
+                revised_statement = " ".join(dict.fromkeys(claim.statement.strip() for claim in revised_claims))
+                validation_ms += self._elapsed_ms(validation_started_at)
+                if revised_statement and resolve_response_language(revised_statement, accept_language=language) == language:
+                    # Publish only the statements that passed the grounding check.
+                    validated_claims = revised_claims
+                    answer_text = revised_statement
+                    supported = True
+        if not supported:
             return self._insufficient_response(
                 evidence=evidence,
                 retrieval_ms=retrieval_ms,
@@ -189,9 +333,8 @@ class QuestionAnsweringService:
                 message=wording.invalid_citations,
             )
 
-        answer_text = self._display_answer_text(generated_answer)
         if not answer_text:
-            fallback_response = self._extractive_fallback_response(
+            fallback_response = None if expanded else self._extractive_fallback_response(
                 question=request.question,
                 language=language,
                 evidence=evidence,
@@ -318,6 +461,22 @@ class QuestionAnsweringService:
 
     def _best_quote_for_chunk(self, passage_text: str, question_terms: set[str]) -> str:
         """Pick a compact citation candidate from one passage."""
+        headings = list(_SECTION_HEADING.finditer(passage_text))
+        for index, heading in enumerate(headings):
+            if not question_terms.intersection(self._important_terms(heading.group())):
+                continue
+            end = headings[index + 1].start() if index + 1 < len(headings) else len(passage_text)
+            section = passage_text[heading.start():end].strip()
+            if len(section) > _MAX_SECTION_QUOTE:
+                # Keep complete sentences so conditions following the heading stay in context.
+                endings = [m.end() for m in re.finditer(r"[.!?](?=\s|$)", section)
+                           if m.end() <= _MAX_SECTION_QUOTE]
+                if not endings:
+                    continue
+                section = section[:endings[-1]]
+            if len(section) > len(heading.group().strip()):
+                return section
+
         candidates = [
             candidate.strip()
             for candidate in re.split(r"(?<=[.!?;])\s+", passage_text)
@@ -438,30 +597,51 @@ class QuestionAnsweringService:
                 return generated_answer.claims[0].statement.strip()
         return answer
 
-    def _claims_have_textual_support(self, *, claims, evidence: list[EvidenceChunk]) -> bool:
-        """Require each generated claim to overlap its cited passage materially.
-
-        Exact quotes prove provenance, but they do not by themselves prove that the
-        generated statement is supported by that passage. This lightweight lexical
-        guard is intentionally conservative and local; it is a safety check, not a
-        substitute for human review or a trained entailment model.
-        """
-        passages_by_id = {chunk.chunk_id: chunk.passage_text for chunk in evidence}
+    def _claims_have_textual_support(self, claims: list[ValidatedClaim], answer: str) -> bool:
+        """Check the selected source quotes after citation IDs have been resolved."""
         for claim in claims:
-            passage = passages_by_id.get(claim.chunk_id)
-            if passage is None:
-                return False
             statement_terms = self._support_terms(claim.statement)
-            passage_terms = self._support_terms(passage)
+            passage_terms = self._support_terms(claim.quote)
             if not statement_terms:
                 return False
             overlap = len(statement_terms & passage_terms) / len(statement_terms)
             if overlap < 0.45:
                 return False
-        return True
+        return self._quantities_have_support(claims, answer)
+
+    def _quantities_have_support(self, claims: list[ValidatedClaim], answer: str) -> bool:
+        cited_quantities = set()
+        for claim in claims:
+            quote_quantities = _quantities(claim.quote)
+            if not _quantities(claim.statement) <= quote_quantities:
+                return False
+            cited_quantities.update(quote_quantities)
+        return _quantities(answer) <= cited_quantities
+
+    def _validate_revision(
+        self, claims: list[GeneratedClaim], answer: str, original: list[ValidatedClaim],
+        options: list[QuoteOption], evidence: list[EvidenceChunk], workspace_id: str,
+    ) -> list[ValidatedClaim]:
+        """Accept a wording change only with the same exact sources and the usual checks."""
+        if not answer:
+            return []
+        try:
+            revised = self._citation_validator.validate(
+                claims=self._claims_with_authoritative_quote_options(claims, options),
+                supplied_evidence=evidence, workspace_id=workspace_id,
+            )
+        except CitationValidationError:
+            return []
+        if {(c.chunk_id, c.quote) for c in revised} != {(c.chunk_id, c.quote) for c in original}:
+            return []
+        if _quantities(" ".join(c.statement for c in revised)) != _quantities(" ".join(c.statement for c in original)):
+            return []
+        return revised if self._claims_have_textual_support(revised, answer) else []
 
     def _support_terms(self, text: str) -> set[str]:
         """Return simple English/French content stems for grounding checks."""
+        # Compare the noun in « l'archive » with « une archive » for either apostrophe style.
+        text = re.sub(r"\b(?:[cdjlmnst]|qu)['’]", "", text.casefold())
         stop_words = {
             "a", "an", "and", "are", "as", "at", "be", "by", "for", "from", "has", "have",
             "how", "in", "is", "it", "of", "on", "or", "that", "the", "their", "this", "to",
@@ -472,7 +652,7 @@ class QuestionAnsweringService:
             "sur", "un", "une", "vos", "votre", "y",
         }
         terms: set[str] = set()
-        for term in re.findall(r"[A-Za-zÀ-ÿ0-9][A-Za-zÀ-ÿ0-9'-]{2,}", text.casefold()):
+        for term in re.findall(r"[A-Za-zÀ-ÿ0-9][A-Za-zÀ-ÿ0-9'-]{2,}", text):
             if term in stop_words:
                 continue
             stem = term

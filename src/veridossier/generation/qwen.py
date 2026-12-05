@@ -5,9 +5,9 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
-from json import JSONDecodeError
 from pathlib import Path
-from typing import Any
+
+from pydantic import BaseModel, ConfigDict, ValidationError
 
 from veridossier import champion
 from veridossier.domain.questions import GeneratedClaim
@@ -18,12 +18,16 @@ class GenerationUnavailableError(RuntimeError):
     """Raised when llama.cpp or Qwen cannot produce structured output."""
 
 
-class GeneratedAnswer:
+class InvalidModelReply(GenerationUnavailableError):
+    """The model ran, but its reply was incomplete or malformed."""
+
+
+class GeneratedAnswer(BaseModel):
     """Parsed structured output produced by the local model."""
 
-    def __init__(self, *, answer: str, claims: list[GeneratedClaim]) -> None:
-        self.answer = answer
-        self.claims = claims
+    model_config = ConfigDict(extra="forbid")
+    answer: str
+    claims: list[GeneratedClaim]
 
 
 class LocalQwenGenerator:
@@ -36,7 +40,23 @@ class LocalQwenGenerator:
         """Generate structured JSON with a local Qwen GGUF model."""
         command = self._build_command(prompt)
         completed = self._run(command)
-        return self._parse_output(completed.stdout)
+        return self._parse_output(completed.stdout, prompt)
+
+    def search_terms(self, question: str) -> str:
+        """Ask the same local model for search terms, used only for retrieval."""
+        prompt = (
+            "/no_think\nBuild a keyword search for a document index. Output only a short list of search terms. "
+            "Include names and identifiers from the question and two synonyms for the subject being asked about. "
+            "Use the language of the question. Omit question words. Never supply an answer, guesses, or new names. "
+            "Example: 'What is the price of Atlas?' -> 'Atlas price cost pricing'.\nQuestion: " + question
+        )
+        command = self._build_command(prompt, max_tokens=80, structured=False)
+        lines = self._reply_text(self._run(command).stdout, prompt).splitlines()
+        for line in lines:
+            terms = line.strip()
+            if terms and len(terms) <= 240 and not terms.endswith("?") and len(terms.split()) <= 20:
+                return terms
+        return ""
 
     def prepare(self) -> None:
         """Warm or download the configured Qwen model through llama.cpp."""
@@ -53,7 +73,8 @@ class LocalQwenGenerator:
                 check=False,
                 capture_output=True,
                 stdin=subprocess.DEVNULL,
-                text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=self._settings.generation_timeout_seconds,
             )
         except FileNotFoundError as exc:
@@ -69,7 +90,7 @@ class LocalQwenGenerator:
 
         return completed
 
-    def _build_command(self, prompt: str, *, max_tokens: int | None = None) -> list[str]:
+    def _build_command(self, prompt: str, *, max_tokens: int | None = None, structured: bool = True) -> list[str]:
         llama_command = self._resolved_llama_command()
         command = [llama_command]
         command_name = Path(llama_command).name
@@ -97,10 +118,11 @@ class LocalQwenGenerator:
         grammar_path = self._settings.generation_grammar_path
         if grammar_path == Path("config/generation-answer.gbnf") and not grammar_path.is_file():
             grammar_path = Path(__file__).resolve().parents[1] / "generation-answer.gbnf"
-        if grammar_path is not None and grammar_path.exists():
-            command.extend(["--grammar-file", str(grammar_path)])
-        else:
-            command.extend(["--json-schema", self._structured_answer_schema()])
+        if structured:
+            if grammar_path is not None and grammar_path.exists():
+                command.extend(["--grammar-file", str(grammar_path)])
+            else:
+                command.extend(["--json-schema", self._structured_answer_schema()])
         command.extend(
             [
                 "--temp",
@@ -178,23 +200,24 @@ class LocalQwenGenerator:
             separators=(",", ":"),
         )
 
-    def _parse_output(self, output: str) -> GeneratedAnswer:
-        decoder = json.JSONDecoder()
-        for index, character in enumerate(output):
-            if character != "{":
-                continue
-            try:
-                payload, _ = decoder.raw_decode(output[index:])
-            except JSONDecodeError:
-                continue
-            if isinstance(payload, dict):
-                return self._build_answer(payload)
-        raise GenerationUnavailableError("Local Qwen did not return valid structured JSON.")
+    def _reply_text(self, output: str, prompt: str) -> str:
+        """Strip llama.cpp's terminal prompt and footer."""
+        reply = output.strip().removesuffix("Exiting...").rstrip()
+        if not reply.startswith("{"):
+            _, marker, echo = ("\n" + reply).partition("\n> ")
+            if marker and echo.startswith(prompt):
+                reply = echo[len(prompt):]
+            elif marker:
+                # The interactive CLI abbreviates long prompts even in single-turn mode.
+                prefix, truncated, rest = echo.partition(" ... (truncated)\n")
+                if truncated and prompt.startswith(prefix.rstrip("\ufffd")):
+                    reply = rest
+        return reply.strip()
 
-    def _build_answer(self, payload: dict[str, Any]) -> GeneratedAnswer:
+    def _parse_output(self, output: str, prompt: str) -> GeneratedAnswer:
         try:
-            claims = [GeneratedClaim(**claim) for claim in payload.get("claims", [])]
-        except Exception as exc:
-            raise GenerationUnavailableError("Local Qwen returned invalid claim JSON.") from exc
-
-        return GeneratedAnswer(answer=str(payload.get("answer", "")).strip(), claims=claims)
+            return GeneratedAnswer.model_validate_json(self._reply_text(output, prompt))
+        except ValidationError as exc:
+            raise InvalidModelReply(
+                "The local model did not return a complete, verifiable answer."
+            ) from exc

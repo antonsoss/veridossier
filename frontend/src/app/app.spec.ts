@@ -63,7 +63,7 @@ describe('App', () => {
     const privacy = page.querySelector<HTMLDetailsElement>('.privacy-card')!;
     expect(privacy.open).toBe(false);
     expect(privacy.querySelector('summary')?.textContent).toContain('Local processing');
-    expect(privacy.querySelector('summary')?.textContent).toContain('Question history is off.');
+    expect(privacy.querySelector('summary')?.textContent).toContain('Saving question history is off.');
     expect(privacy.querySelector('dl')?.textContent).toContain('intfloat/multilingual-e5-small');
     expect(privacy.querySelector('dl')?.textContent).toContain('ggml-org/Qwen3-1.7B-GGUF:Q4_K_M');
     const entries = Array.from(privacy.querySelectorAll('dt')).map((label) => [

@@ -19,7 +19,9 @@ from pymongo.errors import OperationFailure
 from veridossier.champion import embedding_revision, embedding_source
 from veridossier.database import MongoDatabase
 from veridossier.domain.search import SearchRequest, SearchResponse, SearchResult
+from veridossier.language import resolve_response_language
 from veridossier.retrieval.ranking import first_ranks, reciprocal_rank_fusion
+from veridossier.retrieval.references import keyword_search_text
 from veridossier.retrieval.reranker import BGEReranker
 from veridossier.settings import Settings
 
@@ -400,10 +402,15 @@ class HybridRetrievalService:
         document_object_ids: list[ObjectId],
         lane_depth: int,
     ) -> list[str]:
-        query: dict[str, Any] = {
-            "workspace_id": request.workspace_id,
-            "$text": {"$search": request.query},
-        }
+        # The text index stems each passage using its language field. Apply the
+        # question's language to the search terms while searching both languages.
+        text_search = {"$search": request.query}
+        if self._settings.analyze_keyword_queries:
+            text_search = {
+                "$search": keyword_search_text(request.query),
+                "$language": resolve_response_language(request.query, request.query_language),
+            }
+        query: dict[str, Any] = {"workspace_id": request.workspace_id, "$text": text_search}
         if request.agency_filters:
             query["agency"] = {"$in": request.agency_filters}
         if request.document_ids:

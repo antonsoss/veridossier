@@ -20,3 +20,18 @@ def extract_regulatory_references(text: str) -> list[str]:
         for match in pattern.findall(text):
             references.add(" ".join(match.split()))
     return sorted(references, key=str.casefold)
+
+
+def keyword_search_text(question: str) -> str:
+    """Keep one named identifier together when MongoDB tokenizes hyphens."""
+    if '"' in question:
+        return question
+    identifiers = {
+        match for match in re.findall(r"\b[^\W_]+(?:-[^\W_]+)+\b", question)
+        if any(char.isalpha() for char in match) and any(char.isdigit() for char in match)
+    }
+    # Quoting several identifiers would require every one in the same passage.
+    if len(identifiers) == 1:
+        identifier = identifiers.pop()
+        return re.sub(r"\b" + re.escape(identifier) + r"\b", lambda m: f'"{m.group()}"', question)
+    return question

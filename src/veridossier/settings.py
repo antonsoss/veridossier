@@ -33,6 +33,7 @@ class Settings(BaseSettings):
     embedding_batch_size: int = 32
     semantic_candidate_pool_size: int = 50
     hybrid_rrf_k: int = 60
+    analyze_keyword_queries: bool = True
     reranker_enabled: bool = champion.CONFIG.get("reranker_enabled", False)
     reranker_model_path: Path = Path("models/bge-reranker-v2-m3")
     reranker_candidate_pool_size: int = Field(default=50, ge=5, le=200)

@@ -10,7 +10,7 @@
 
 .ask-panel {
   display: grid;
-  gap: var(--as-space-5);
+  gap: var(--as-space-4);
   margin-bottom: var(--as-space-6);
 }
 
@@ -18,57 +18,15 @@
   width: 100%;
 }
 
-.filter-grid {
-  display: grid;
-  gap: var(--as-space-4);
-  grid-template-columns: minmax(14rem, 0.8fr) minmax(18rem, 1.2fr);
+.ask-panel button {
+  justify-self: start;
 }
 
-.filter-card {
-  display: grid;
-  gap: var(--as-space-2);
-  margin: 0;
-  border: 1px solid var(--as-border);
-  border-radius: var(--as-radius);
-  padding: var(--as-space-4);
-  background: var(--as-background);
-}
-
-.filter-card legend {
-  padding: 0 var(--as-space-2);
-  color: var(--as-text-muted);
-  font-size: 0.75rem;
-}
-
-.checkbox-row {
-  display: flex;
-  align-items: center;
-  gap: var(--as-space-2);
-  color: var(--as-text);
-  line-height: 1.4;
-}
-
-.checkbox-row input {
-  width: 1rem;
-  height: 1rem;
-  accent-color: var(--as-primary);
-}
-
-.muted,
-.ask-actions span,
 .answer-heading .eyebrow,
 .timing-grid dt {
   color: var(--as-text-muted);
 }
 
-.ask-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--as-space-4);
-}
-
-.ask-actions span,
 .timing-grid,
 .status-pill {
   font-family: var(--as-font-mono);
@@ -88,7 +46,28 @@
 
 .answer-panel {
   display: grid;
-  gap: var(--as-space-5);
+  gap: var(--as-space-4);
+  margin-bottom: var(--as-space-6);
+}
+
+.user-message {
+  width: fit-content;
+  max-width: 85%;
+  margin: 0 0 var(--as-space-3) auto;
+  padding: var(--as-space-3) var(--as-space-4);
+  border-radius: var(--as-radius);
+  background: var(--as-surface-soft);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.answer-details > summary {
+  cursor: pointer;
+  color: var(--as-text-muted);
+}
+
+.answer-details[open] > * + * {
+  margin-top: var(--as-space-4);
 }
 
 .answer-panel.insufficient {
@@ -123,6 +102,7 @@
 
 .answer-text {
   margin: 0;
+  white-space: pre-line;
   color: var(--as-text);
   font-size: 1.125rem;
   line-height: 1.65;
@@ -223,7 +203,6 @@
 }
 
 @media (max-width: 48rem) {
-  .filter-grid,
   .timing-grid {
     grid-template-columns: 1fr;
   }
