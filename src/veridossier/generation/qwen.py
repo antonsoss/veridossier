@@ -167,12 +167,23 @@ class LocalQwenGenerator:
         return ["-m", str(path)]
 
     def _resolved_llama_command(self) -> str:
-        if (
-            self._settings.llama_command == "llama"
-            and shutil.which("llama") is None
-            and shutil.which("llama-cli") is not None
-        ):
-            return "llama-cli"
+        """Resolve the llama.cpp command to use, handling fallback from llama to llama-cli."""
+        cmd = self._settings.llama_command
+        if not cmd:
+            raise GenerationUnavailableError("llama.cpp command is not configured.")
+
+        # If the configured command is exactly the string "llama" (no arguments)
+        if cmd == "llama":
+            if shutil.which("llama") is not None:
+                return cmd
+            if shutil.which("llama-cli") is not None:
+                return "llama-cli"
+            raise GenerationUnavailableError(
+                "llama.cpp is not installed or VERIDOSSIER_LLAMA_COMMAND points to the wrong command. "
+                "Try installing llama.cpp or setting VERIDOSSIER_LLAMA_COMMAND to the correct path."
+            )
+        # For any other configured command (including those with arguments or a path), return as-is
+        return cmd
 
     def _structured_answer_schema(self) -> str:
         """Return a compact JSON schema for llama.cpp constrained decoding."""

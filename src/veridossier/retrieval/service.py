@@ -446,11 +446,8 @@ class HybridRetrievalService:
         agency_filters: list[str],
         document_object_ids: list[ObjectId],
     ) -> bool:
-        if agency_filters and record.get("agency") not in agency_filters:
-            return False
-        if document_object_ids and record.get("document_id") not in document_object_ids:
-            return False
-        return True
+        return (not agency_filters or record.get("agency") in agency_filters) and \
+               (not document_object_ids or record.get("document_id") in document_object_ids)
 
     def _document_object_ids(self, document_ids: list[str]) -> list[ObjectId]:
         object_ids: list[ObjectId] = []

@@ -80,3 +80,28 @@ def test_champion_rejects_different_weights_before_starting_llama(tmp_path: Path
     generator = LocalQwenGenerator(Settings(_env_file=None, generation_model_path=path))
     with pytest.raises(GenerationUnavailableError, match="SHA-256"):
         generator.generate("A question")
+
+
+def test_resolved_llama_command_handles_llama_fallback(monkeypatch):
+    from veridossier.generation.qwen import GenerationUnavailableError
+
+    # Case 1: llama exists
+    monkeypatch.setattr("shutil.which", lambda cmd: "/usr/bin/llama" if cmd == "llama" else None)
+    settings = Settings(llama_command="llama")
+    assert LocalQwenGenerator(settings)._resolved_llama_command() == "llama"
+
+    # Case 2: llama does not exist, but llama-cli exists
+    monkeypatch.setattr("shutil.which", lambda cmd: "/usr/bin/llama-cli" if cmd == "llama-cli" else None)
+    settings = Settings(llama_command="llama")
+    assert LocalQwenGenerator(settings)._resolved_llama_command() == "llama-cli"
+
+    # Case 3: neither exists
+    monkeypatch.setattr("shutil.which", lambda cmd: None)
+    settings = Settings(llama_command="llama")
+    with pytest.raises(GenerationUnavailableError):
+        LocalQwenGenerator(settings)._resolved_llama_command()
+
+
+def test_resolved_llama_command_returns_configured_command_for_non_llama():
+    settings = Settings(llama_command="/custom/path/llama")
+    assert LocalQwenGenerator(settings)._resolved_llama_command() == "/custom/path/llama"

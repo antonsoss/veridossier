@@ -12,6 +12,7 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+from pymongo.errors import PyMongoError
 from starlette.types import Scope
 
 from veridossier.database import MongoDatabase
@@ -174,7 +175,7 @@ def _document_hashes_are_recorded(*, request: Request, workspace_id: str) -> boo
                 ],
             }
         )
-    except Exception:
+    except (AttributeError, RuntimeError, PyMongoError):
         return False
     return missing_hash_count == 0
 
