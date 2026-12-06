@@ -1,6 +1,10 @@
 """Cross-agency comparison workflow built on the local question-answering service."""
 
-from veridossier.domain.comparisons import AgencyComparison, ComparisonRequest, ComparisonResponse
+from veridossier.domain.comparisons import (
+    AgencyComparison,
+    ComparisonRequest,
+    ComparisonResponse,
+)
 from veridossier.domain.questions import QuestionRequest
 from veridossier.generation.questions import QuestionAnsweringService
 from veridossier.language import resolve_response_language

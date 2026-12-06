@@ -9,7 +9,6 @@ from veridossier.domain.evidence import EvidenceChunk
 from veridossier.domain.questions import ValidatedClaim
 from veridossier.language import LanguageCode
 
-
 ComparisonStatus = Literal["supported", "insufficient_evidence"]
 
 

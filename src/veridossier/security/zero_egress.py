@@ -15,7 +15,6 @@ from fastapi import Request
 from veridossier.champion import model_sha256
 from veridossier.settings import Settings
 
-
 CONTENT_SECURITY_POLICY = (
     "default-src 'self'; "
     "base-uri 'self'; "

@@ -9,14 +9,31 @@ from dataclasses import dataclass
 from time import perf_counter
 
 from veridossier.domain.evidence import EvidenceChunk
-from veridossier.domain.questions import GeneratedClaim, GenerationTimings, QuestionRequest, QuestionResponse, ValidatedClaim
+from veridossier.domain.questions import (
+    GeneratedClaim,
+    GenerationTimings,
+    QuestionRequest,
+    QuestionResponse,
+    ValidatedClaim,
+)
 from veridossier.domain.search import SearchRequest
 from veridossier.evidence.validation import CitationValidationError, CitationValidator
-from veridossier.generation.qwen import GenerationUnavailableError, InvalidModelReply, LocalQwenGenerator
-from veridossier.language import ENGLISH_WORDS, FRENCH_WORDS, LanguageCode, resolve_response_language
-from veridossier.retrieval.service import HybridRetrievalService, RetrievalUnavailableError
+from veridossier.generation.qwen import (
+    GenerationUnavailableError,
+    InvalidModelReply,
+    LocalQwenGenerator,
+)
+from veridossier.language import (
+    ENGLISH_WORDS,
+    FRENCH_WORDS,
+    LanguageCode,
+    resolve_response_language,
+)
+from veridossier.retrieval.service import (
+    HybridRetrievalService,
+    RetrievalUnavailableError,
+)
 from veridossier.settings import Settings
-
 
 INSUFFICIENT_EVIDENCE_MESSAGE = (
     "I do not have enough validated evidence in the selected documents to answer this question."
@@ -29,8 +46,7 @@ CITATION_VALIDATION_FAILED_MESSAGE = (
 )
 
 _QUESTION_STOP_WORDS = ENGLISH_WORDS | FRENCH_WORDS | frozenset(
-    "who what where why how does do did which quel quelle quels quelles quand "
-    "pourquoi comment combien doit doivent mais".split()
+    ["who", "what", "where", "why", "how", "does", "do", "did", "which", "quel", "quelle", "quels", "quelles", "quand", "pourquoi", "comment", "combien", "doit", "doivent", "mais"]
 )
 _SECTION_HEADING = re.compile(r"(?m)^[^\n:]{1,90}:[ \t]*$")
 _MAX_SECTION_QUOTE = 480

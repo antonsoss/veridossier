@@ -19,18 +19,21 @@ from veridossier.domain.documents import (
     DocumentUploadMetadata,
     PassageResponse,
 )
+from veridossier.ingestion.language import (
+    LanguageDetectionError,
+    detect_document_language,
+)
 from veridossier.ingestion.pdf import (
     E5PassageTokenizer,
     ExtractedPdf,
-    PdfIngestionError,
     PassageTokenizer,
     PassageTokenizerUnavailableError,
+    PdfIngestionError,
     calculate_sha256,
     create_passages,
     extract_pdf,
     validate_pdf_bytes,
 )
-from veridossier.ingestion.language import LanguageDetectionError, detect_document_language
 from veridossier.retrieval.references import extract_regulatory_references
 from veridossier.settings import Settings
 

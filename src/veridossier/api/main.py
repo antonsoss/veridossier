@@ -16,7 +16,11 @@ from starlette.types import Scope
 
 from veridossier.database import MongoDatabase
 from veridossier.domain.comparisons import ComparisonRequest, ComparisonResponse
-from veridossier.domain.documents import DocumentDetail, DocumentSummary, DocumentUploadMetadata
+from veridossier.domain.documents import (
+    DocumentDetail,
+    DocumentSummary,
+    DocumentUploadMetadata,
+)
 from veridossier.domain.evidence import EvidenceChunk
 from veridossier.domain.questions import QuestionRequest, QuestionResponse
 from veridossier.domain.search import SearchRequest, SearchResponse
@@ -24,9 +28,12 @@ from veridossier.evidence.validation import CitationValidator
 from veridossier.generation.comparisons import ComparisonService
 from veridossier.generation.questions import QuestionAnsweringService
 from veridossier.generation.qwen import GenerationUnavailableError, LocalQwenGenerator
-from veridossier.language import resolve_response_language
 from veridossier.ingestion.pdf import PdfIngestionError
-from veridossier.retrieval.service import HybridRetrievalService, RetrievalUnavailableError
+from veridossier.language import resolve_response_language
+from veridossier.retrieval.service import (
+    HybridRetrievalService,
+    RetrievalUnavailableError,
+)
 from veridossier.security.zero_egress import (
     build_zero_egress_status,
     install_loopback_socket_guard,
@@ -35,8 +42,12 @@ from veridossier.security.zero_egress import (
     security_headers,
 )
 from veridossier.settings import get_settings
+from veridossier.storage.documents import (
+    DocumentNotFoundError,
+    DocumentStore,
+    DuplicateDocumentError,
+)
 from veridossier.storage.evidence import EvidenceNotFoundError, EvidenceStore
-from veridossier.storage.documents import DocumentNotFoundError, DocumentStore, DuplicateDocumentError
 
 
 class SystemStatus(BaseModel):

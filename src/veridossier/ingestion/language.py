@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import re
 from collections import Counter
+from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Iterable, Literal
+from typing import Literal
 
 from veridossier.language import ENGLISH_WORDS, FRENCH_WORDS, normalize_language_text
-
 
 DETECTION_METHOD = "local_stopword_frequency_v1"
 MAX_SAMPLE_CHARACTERS = 50_000

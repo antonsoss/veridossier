@@ -203,7 +203,7 @@ class WorkspaceFaissIndex:
                 f"embedding_model={self._settings.embedding_model_name}\n"
                 f"chunk_size_tokens={self._settings.retrieval_chunk_size_tokens}\n"
                 f"chunk_overlap_tokens={self._settings.retrieval_chunk_overlap_tokens}\n"
-            ).encode("utf-8")
+            ).encode()
         )
         for record in chunk_records:
             created_at = record.get("created_at")
@@ -211,7 +211,7 @@ class WorkspaceFaissIndex:
                 created_value = created_at.isoformat()
             else:
                 created_value = str(created_at)
-            digest.update(f"{record['_id']}:{created_value}\n".encode("utf-8"))
+            digest.update(f"{record['_id']}:{created_value}\n".encode())
         return digest.hexdigest()
 
     def _index_path(self, workspace_id: str) -> Path:

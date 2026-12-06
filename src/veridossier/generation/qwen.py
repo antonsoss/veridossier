@@ -167,10 +167,12 @@ class LocalQwenGenerator:
         return ["-m", str(path)]
 
     def _resolved_llama_command(self) -> str:
-        if self._settings.llama_command == "llama" and shutil.which("llama") is None:
-            if shutil.which("llama-cli") is not None:
-                return "llama-cli"
-        return self._settings.llama_command
+        if (
+            self._settings.llama_command == "llama"
+            and shutil.which("llama") is None
+            and shutil.which("llama-cli") is not None
+        ):
+            return "llama-cli"
 
     def _structured_answer_schema(self) -> str:
         """Return a compact JSON schema for llama.cpp constrained decoding."""

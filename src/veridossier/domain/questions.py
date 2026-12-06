@@ -8,7 +8,6 @@ from veridossier.champion import CONFIG
 from veridossier.domain.evidence import EvidenceChunk
 from veridossier.language import LanguageCode
 
-
 QuestionStatus = Literal["answered", "insufficient_evidence", "clarification_needed"]
 
 

@@ -5,7 +5,6 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
-
 FROZEN = json.loads(Path(__file__).with_name("champion.json").read_text())
 CONFIG = FROZEN["config"]
 QWEN_REPO = "ggml-org/Qwen3-1.7B-GGUF"

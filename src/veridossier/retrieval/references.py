@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import re
 
-
 REFERENCE_PATTERNS = [
     re.compile(r"\bICH\s+[A-Z]\d+[A-Z]?(?:\([Rr]?\d+\))?", re.IGNORECASE),
     re.compile(r"\b(?:NDS|ANDS|CTA|IND|NDA|BLA|MAA)\b"),

@@ -1,14 +1,13 @@
 """Run PaddleOCR in a separate process with local model files."""
 
 import argparse
-from contextlib import nullcontext
 import json
 import os
-from pathlib import Path
 import socket
 import sys
+from contextlib import nullcontext
+from pathlib import Path
 from typing import TextIO
-
 
 DETECTOR = "PP-OCRv5_mobile_det"
 RECOGNIZER = "latin_PP-OCRv5_mobile_rec"
